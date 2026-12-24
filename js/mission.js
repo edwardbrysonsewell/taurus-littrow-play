@@ -1,0 +1,66 @@
+// Every flight: where it starts, where it must end, and what goes wrong. No graphics, so the tests can fly it all.
+import { height, spot, FT, G } from './world.js'; import { judge } from './physics.js';
+const RAD = Math.PI / 180, clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+export const SITE = [-28, 6];                      // Challenger's planned spot; the boulders lying across it are ours
+export function rng(seed) { let s = seed * 7919 + 13 | 0; return () => { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0; let t = Math.imul(s ^ s >>> 13, 3266489917); return ((t ^ t >>> 16) >>> 0) / 4294967296; }; }
+const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+const turn = (ax, a) => [ax[0] * Math.sin(a / 2), ax[1] * Math.sin(a / 2), ax[2] * Math.sin(a / 2), Math.cos(a / 2)];
+
+// The real thing: the last kilometre of Apollo 17
+export function START(o = {}) {
+  const r = o.vary ? (a, b) => a + Math.random() * (b - a) : (a, b) => (a + b) / 2, a = r(-.45, .45), d = r(1750, 2050), x = SITE[0] + Math.cos(a) * d, z = SITE[1] + Math.sin(a) * d, sp = r(54, 62);
+  return { p: [x, height(...SITE) + 1000, z], v: [-Math.cos(a) * sp, -r(66, 74) * FT, -Math.sin(a) * sp], q: qmul(turn([0, 0, -1], 24 * RAD), turn([0, 1, 0], -Math.PI / 2)), fuel: o.fuel ?? 1170, target: SITE.slice(), steady: o.steady };
+}
+
+// ---------------------------------------------------------------- places
+// at: world metres. ring: radius to land inside. from: compass bearing you arrive from. alt, dist, fall, speed: metres and m/s at the start.
+// fuel: seconds of hovering in the tanks. fail: what breaks, and when (h = height in metres it starts).
+const alley = (x, z, bearing, half, len, seed, n = 46) => { const r = rng(seed), c = Math.cos(bearing * RAD), s = Math.sin(bearing * RAD), o = []; for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1, along = (r() * 2 - 1) * len, R = i < n * .55 ? 1.5 + r() * 1.7 : .6 + r() * 1.5, off = side * (half + R + (i < n * .55 ? r() * 1.6 : 4 + r() * 20)); const X = x + s * along + c * off, Z = z - c * along + s * off; if (!o.some(q => Math.hypot(q[0] - X, q[1] - Z) < .85 * (q[2] + R))) o.push([X, Z, R]); } return o; };
+export const PLACES = [
+  { id: 'first', find: "The ground is real. The height map of this valley was made from orbit by NASA's Lunar Reconnaissance Orbiter.", name: 'First steps', place: 'valley', at: [212, 224], ring: 15, from: 82, alt: 180, dist: 70, fall: 9, speed: 4, fuel: 92, order: 'Land inside the ring.', tip: 'Left thumb: lever up to brake, down to drop. Right thumb: push where you want to go, let go to stop.' },
+  { id: 'rover', find: 'The Apollo 17 crew mended a broken fender on their rover with four maps and duct tape.', name: 'Stranded rover', place: 'valley', at: [-140, 322], ring: 9, from: 70, alt: 300, dist: 130, fall: 26, speed: 9, fuel: 80, prop: { kind: 'rover', dx: -17, dz: 5, keep: 11.5 }, order: 'Two people are waiting beside a dead rover. Land close, but not so close that your engine sandblasts them.', tip: 'Fall fast and brake late. Hovering is what empties the tanks.' },
+  { id: 'alley', find: "These boulders are ours. The valley's real ones rolled down from the mountains and left tracks.", name: 'Boulder alley', place: 'valley', at: [-308, 226], ring: 7, from: 95, alt: 320, dist: 120, fall: 30, speed: 9, fuel: 72, rocks: alley(-308, 226, 95, 7.6, 34, 5), order: 'The gap is about fifteen metres wide. Your legs need nine and a half.', tip: 'Stop dead above the gap first. Then go straight down.' },
+  { id: 'rim', find: 'The orange soil is volcanic glass, about three and a half billion years old. Apollo 17 found it on this rim.', name: 'Shorty\'s rim', place: 'shorty', at: [-4113, -797], ring: 7, from: 100, alt: 340, dist: 130, fall: 32, speed: 10, fuel: 70, orange: [-4117, -805, 5], order: 'Set down on the lip of Shorty crater, beside the orange soil. Past the edge it drops fourteen metres.', tip: 'If it goes wrong, pull Abort. It only works while you still have height.' },
+  { id: 'sun', name: 'Into the sun', place: 'valley', at: [76, -56], ring: 8, from: 258, alt: 360, dist: 170, fall: 34, speed: 13, fuel: 70, order: 'You come in over the boulder field with the sun straight in your eyes. The clear ground is on the far side.', tip: 'Every shadow points at you. Black means a boulder or a hole.' },
+  { id: 'drop', find: 'There is no air here. A parachute would have done nothing.', name: 'The long drop', place: 'valley', at: [190, 100], ring: 10, from: 88, alt: 1300, dist: 160, fall: 48, speed: 5, fuel: 82, order: 'Thirteen hundred metres, straight down. Brake at the last possible moment.', tip: 'Drop the lever, wait for the gauge, then slam it to the top.' },
+  { id: 'dark', find: 'On the height map, Camelot is about 700 metres across and 80 deep.', name: 'Into the dark', place: 'camelot', at: [-1117, -139], ring: 11, from: 80, alt: 330, dist: 150, fall: 30, speed: 10, fuel: 68, order: 'The floor of Camelot crater has not seen the sun this morning. Land on it.', tip: 'Below the shadow line you have only your dials.' },
+  { id: 'shelf', find: 'The North Massif climbs about 1,400 metres above its foot. You landed on the first hundred.', name: 'Mountain shelf', place: 'massif', at: [259, -3061], ring: 8, from: 165, alt: 330, dist: 190, fall: 30, speed: 14, fuel: 72, order: 'A ledge on the North Massif, a hundred metres above the valley. The mountain comes up at you as you fly in.', tip: 'Height is measured to the ground below you, and that ground is climbing.' },
+  { id: 'challenger', find: 'The real one has stood here since December 14, 1972, when the crew left on its upper half.', name: 'Beside Challenger', place: 'valley', at: [5, 20], ring: 8, from: 75, alt: 360, dist: 150, fall: 34, speed: 11, fuel: 70, clear: [[0, 0, 8], [5, 20, 9]], prop: { kind: 'stage', x: 0, z: 0, keep: 14.5 }, dusty: 1.7, order: 'Her descent stage still stands where Cernan left it. Land beside it through the dust, and do not scour it.', tip: 'In thick dust, trust the drift dial, not the ground.' },
+  { id: 'blind', name: 'Blind', place: 'massif', at: [421, -2839], ring: 10, from: 95, alt: 340, dist: 140, fall: 32, speed: 10, fuel: 68, fail: { radar: 170 }, order: 'Your landing radar is going to fail. Finish without it.', tip: 'Watch your own shadow. When it touches your feet, you are down.' },
+  { id: 'pit', find: 'Shorty is 110 metres across and up to 14 deep. The Apollo 17 crew stopped at the edge.', name: 'The pit', place: 'shorty', at: [-4179, -809], ring: 7, from: 92, alt: 330, dist: 120, fall: 32, speed: 9, fuel: 68, order: 'The floor of Shorty itself: a hole 110 metres wide and fourteen deep, half of it black.', tip: 'Get over the middle before you go below the rim.' },
+  { id: 'broken', name: 'Broken bird', place: 'camelot', at: [-907, 89], ring: 9, from: 85, alt: 380, dist: 150, fall: 34, speed: 11, fuel: 104, fail: { quad: 300, surge: 230, leak: 170 }, order: 'Half your thrusters are dead, the throttle is sticking and the tanks are leaking. Bring her down anyway.', tip: 'She turns slowly now. Lean early, and level out early.' },
+];
+export const FAILS = { quad: ['Thrusters out', 'She turns at half speed'], surge: ['Throttle sticking', 'Engine is all or nothing'], leak: ['Fuel leak', 'Tanks are draining'], radar: ['Radar out', 'No height, no fall speed'], alarm: ['1202', 'Program alarm'] };
+const LEAK = 2.2;                                  // kg/s
+
+export const fuelFor = (sec, dry) => { const k = G / (300 * 9.80665); return dry * sec * k / (1 - sec * k) + 8; };   // kilograms that hover for this many seconds
+export function flight(m, o = {}) {                // a starting state for one place
+  const b = (m.from + (o.turn || 0)) * RAD, dx = -Math.sin(b), dz = Math.cos(b), x = m.at[0] - dx * m.dist, z = m.at[1] - dz * m.dist, back = 10 * RAD;   // (dx, dz) = the way you are going
+  return { p: [x, height(...m.at) + 3.62 + m.alt, z], v: [dx * m.speed, -m.fall, dz * m.speed], q: qmul(turn([-dz, 0, dx], back), turn([0, 1, 0], Math.atan2(dx, dz))), fuel: fuelFor(m.fuel, 7747), mode: 'P66', rod: -m.fall, easy: o.easy !== false, target: m.at.slice() };
+}
+export function breakdowns(L, m, seen) {           // switch faults on as the ship passes their heights; returns the ones that have just begun
+  const out = []; for (const [k, h] of Object.entries(m.fail || {})) if (!seen[k] && L.alt() < h && !L.asc) { seen[k] = 1; if (k === 'leak') L.fail.leak = LEAK; else if (k !== 'alarm') L.fail[k] = 1; out.push(k); } return out;
+}
+
+// ---------------------------------------------------------------- save her: thrown in tumbling, one after another, until you lose one
+export function rescue(n, seed, spots) {
+  const r = rng(seed + n * 31), k = Math.min(n / 14, 1), at = spots[Math.floor(r() * spots.length)], fall = 16 + 26 * k + r() * 8, alt = 250 + 60 * r() + fall * 5.5 - 40 * k, tum = (28 + 60 * k) * (.7 + .5 * r()), a = r() * 6.283, w = (6 + 13 * k) * RAD * (r() < .5 ? -1 : 1);
+  const list = ['quad', 'surge', 'leak', 'radar'], fail = {}; if (n >= 3 && r() < .25 + k * .6) fail[list[Math.floor(r() * 4)]] = 120 + r() * 100; if (n >= 9 && r() < .5) fail[list[Math.floor(r() * 4)]] = 100 + r() * 120;
+  const m = { id: 'save', name: 'Save ' + (n + 1), at, ring: 0, from: r() * 360, alt, dist: 20 + 60 * r(), fall, speed: 2 + 8 * k * r(), fuel: 74 - 16 * k + fall * .25 + (fail.leak ? 12 : 0), fail }, o = flight(m); o.q = qmul(turn([Math.cos(a), 0, Math.sin(a)], tum * RAD), o.q); o.w = [Math.cos(a) * w, 0, Math.sin(a) * w]; return [m, o];
+}
+// Clear, nearly level spots in the valley, found by tools: [x, z]
+export const SPOTS = [[-140, 322], [-416, 232], [-308, 226], [-398, 46], [76, -56], [-242, 262], [-374, 298], [-164, 202], [190, 100], [-80, 160], [214, 226], [208, 220]];
+export function daily(date) {                      // the same flight for everyone on the same day
+  const s = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate(), r = rng(s), b = PLACES[1 + Math.floor(r() * (PLACES.length - 1))], list = ['quad', 'surge', 'radar', 'alarm', 'alarm'], fail = { ...b.fail }; if (!Object.keys(fail).length) fail[list[Math.floor(r() * list.length)]] = 120 + r() * 120;
+  return { ...b, id: 'day' + s, base: b.id, fail, day: true, alt: b.alt * (.95 + r() * .35), dist: b.dist * (.9 + r() * .4), from: b.from + (r() - .5) * 50, fuel: b.fuel + (fail.surge || fail.quad ? 8 : 4) };
+}
+
+// ---------------------------------------------------------------- marks
+export function grade(L, m, nerve, easy) {         // nerve: the closest you came to too late, 0 to 1
+  const r = judge(L, m.at), ok = !['lost', 'tipped', 'damaged', 'steep'].includes(r.kind), c = (x, a, b) => clamp((b - x) / (b - a), 0, 1); r.nerve = nerve; r.ok = ok; r.safe = r.kind !== 'lost' && r.kind !== 'tipped';
+  r.inside = m.ring ? r.miss <= m.ring : true; const P = m.prop && propAt(m); r.blast = !!P && r.safe && Math.hypot(L.p[0] - P[0], L.p[2] - P[1]) < m.prop.keep;
+  r.pass = ok && r.inside && !r.blast; r.bull = r.pass && r.miss <= 3; r.late = r.pass && nerve >= .75; r.fuelLeft = L.hoverSec;
+  r.parts = r.pass ? [Math.round(150 + 250 * c(r.miss, .5, m.ring || 1)), Math.round(150 * c(r.vy, 3, 10) + 50 * c(r.vh, .5, 5)), Math.round(250 * clamp((nerve - .3) / .6, 0, 1)), Math.round(150 * clamp(L.hoverSec / 35, 0, 1))] : [0, 0, 0, 0];
+  r.score = Math.round(r.parts.reduce((a, b) => a + b) * (easy ? 1 : 1.25)); return r;
+}
+export const propAt = m => m.prop.x !== undefined ? [m.prop.x, m.prop.z] : [m.at[0] + m.prop.dx, m.at[1] + m.prop.dz];
