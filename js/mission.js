@@ -1,5 +1,5 @@
 // Every flight: where it starts, where it must end, and what goes wrong. No graphics, so the tests can fly it all.
-import { height, spot, FT, G } from './world.js'; import { judge } from './physics.js';
+import { height, spot, FT, G } from './world.js'; import { judge, SHIPS } from './physics.js';
 const RAD = Math.PI / 180, clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 export const SITE = [-28, 6];                      // Challenger's planned spot; the boulders lying across it are ours
 export function rng(seed) { let s = seed * 7919 + 13 | 0; return () => { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0; let t = Math.imul(s ^ s >>> 13, 3266489917); return ((t ^ t >>> 16) >>> 0) / 4294967296; }; }
@@ -33,13 +33,50 @@ export const PLACES = [
 export const FAILS = { quad: ['Thrusters out', 'She turns at half speed'], surge: ['Throttle sticking', 'Engine is all or nothing'], leak: ['Fuel leak', 'Tanks are draining'], radar: ['Radar out', 'No height, no fall speed'], alarm: ['1202', 'Program alarm'] };
 const LEAK = 2.2;                                  // kg/s
 
-export const fuelFor = (sec, dry) => { const k = G / (300 * 9.80665); return dry * sec * k / (1 - sec * k) + 8; };   // kilograms that hover for this many seconds
+export const fuelFor = (sec, dry, S) => { const k = G / ((S ? S.isp : 300) * 9.80665); return dry * sec * k / (1 - sec * k) + (S && S.k < .5 ? 1 : 8); };   // kilograms that hover for this many seconds
 export function flight(m, o = {}) {                // a starting state for one place
   const b = (m.from + (o.turn || 0)) * RAD, dx = -Math.sin(b), dz = Math.cos(b), x = m.at[0] - dx * m.dist, z = m.at[1] - dz * m.dist, back = 10 * RAD;   // (dx, dz) = the way you are going
-  return { p: [x, height(...m.at) + 3.62 + m.alt, z], v: [dx * m.speed, -m.fall, dz * m.speed], q: qmul(turn([-dz, 0, dx], back), turn([0, 1, 0], Math.atan2(dx, dz))), fuel: fuelFor(m.fuel, 7747), mode: 'P66', rod: -m.fall, easy: o.easy !== false, target: m.at.slice() };
+  const S = SHIPS[m.ship || 'lm'], cargo = m.load ? m.load.m : 0;
+  return { ship: S.id, load: m.load, p: [x, height(...m.at) + S.cg + m.alt, z], v: [dx * m.speed, -m.fall, dz * m.speed], q: qmul(turn([-dz, 0, dx], back), turn([0, 1, 0], Math.atan2(dx, dz))), fuel: fuelFor(m.fuel, S.id === 'lm' ? 7747 : S.dry + cargo, S), mode: 'P66', rod: -m.fall, easy: o.easy !== false, target: m.at.slice() };
 }
 export function breakdowns(L, m, seen) {           // switch faults on as the ship passes their heights; returns the ones that have just begun
   const out = []; for (const [k, h] of Object.entries(m.fail || {})) if (!seen[k] && L.alt() < h && !L.asc) { seen[k] = 1; if (k === 'leak') L.fail.leak = LEAK; else if (k !== 'alarm') L.fail[k] = 1; out.push(k); } return out;
+}
+
+// ---------------------------------------------------------------- calls: other ships, other jobs
+// stops: land inside each ring in turn on one tank. air: seconds before the stranded astronaut runs out. load: what hangs under the lifter.
+export const CALLS = [
+  { id: 'hops', name: 'Out of air', ship: 'flyer', place: 'valley', from: 80, alt: 60, dist: 110, fall: 3, speed: 8, fuel: 255, air: 140, stops: [
+      { at: [-164, 202], ring: 7, who: 'depot', mass: 25, done: 'Oxygen aboard. Go and get her.', cue: 'Land at the depot for oxygen' },
+      { at: [-416, 232], ring: 6, who: 'man', mass: 160, seat: true, done: 'She is strapped in. Take her home.', cue: 'Land beside her' },
+      { at: [-140, 322], ring: 6, who: 'home', cue: 'Land beside the base' }],
+    props: [{ kind: 'crate', x: -170, z: 193, keep: 3 }, { kind: 'man', x: -420, z: 224, keep: 4.5 }, { kind: 'habitat', x: -128, z: 336, keep: 6 }],
+    order: 'A geologist is stranded and her air is running out. Fetch oxygen from the depot, land beside her, and bring her home. Three landings, one tank.', tip: 'Push the lever to the top to take off again. She flies much faster than the lander, so start stopping early.', marks: ['Everyone home', 'Every stop within 2 m', '30 s of air to spare'] },
+  { id: 'supply', name: 'Supply drop', ship: 'lifter', place: 'valley', at: [190, 100], ring: 6, from: 88, alt: 95, dist: 190, fall: 1, speed: 7, fuel: 135, load: { kind: 'crate', m: 2200, h: 2.6 },
+    props: [{ kind: 'habitat', x: 178, z: 116, keep: 7 }],
+    order: 'Two tonnes of food and water hang eleven metres below you. Set them down on the pad beside the base, then let go.', tip: 'Nothing stops a swing up here. Move gently, stop early, and wait for the load to hang still.', marks: ['On the pad', 'Within 1.5 m', 'Set down softly'] },
+];
+export const fresh = m => m.stops ? { ...m, ...m.stops[0], leg: 0, left: m.air, hold: 0, misses: [], told: 0, aboard: false, failed: '', blast: false, final: false, spare: 0 } : { ...m, over: 0 };        // one flight's own copy
+const near = (m, x, z) => (m.props || []).some(p => p.keep && Math.hypot(p.x - x, p.z - z) < p.keep);
+export function progress(L, m, dt) {                // moves a call along; returns what just happened
+  const out = []; if (L.wreck) return out;
+  if (m.stops) {
+    if (!m.aboard && (m.left -= dt) <= 0 && !m.failed) { m.failed = 'air'; out.push(['air']); }
+    const lastLeg = m.leg === m.stops.length - 1, off = Math.hypot(L.p[0] - m.at[0], L.p[2] - m.at[1]), set = !L.on && L.rest > .35 && L.tilt < 30;
+    if (set && off <= m.ring && !lastLeg && !m.failed) { m.hold += dt; if (m.hold > 1.3) { const s = m.stops[m.leg]; m.misses.push(off); m.blast ||= near(m, L.p[0], L.p[2]); L.extra += s.mass || 0; if (s.seat) { m.aboard = true; m.spare = m.left; } m.hold = 0; m.told = 1; m.leg++; Object.assign(m, { who: null, seat: false }, m.stops[m.leg]); out.push(['stop', s.done]); } }
+    else if (set && off > m.ring && !m.told) { m.told = 1; out.push(['far', off]); }
+    if (!L.on && L.rod > .3 && L.rest > .3) { if (L.restart()) { m.told = 0; m.hold = 0; } }
+    m.final = lastLeg && off <= m.ring;
+  } else if (m.load) { const l = L.load; if (!l.hung && l.still > .9) m.over = 1; }
+  return out;
+}
+export function gradeCall(L, m) {
+  const r = judge(L, m.at), c = (x, a, b) => clamp((b - x) / (b - a), 0, 1), bad = ['lost', 'tipped', 'damaged'].includes(r.kind); r.fuelLeft = L.hoverSec; r.nerve = 0; r.names = m.marks;
+  if (m.stops) { const all = [...m.misses, r.miss], worst = Math.max(...all); r.safe = r.kind !== 'lost' && r.kind !== 'tipped' && !m.failed; r.ok = r.safe && !bad; r.inside = m.final; r.blast = !!m.blast || near(m, L.p[0], L.p[2]); r.pass = r.ok && !!m.final && !r.blast; r.bull = r.pass && worst <= 2; r.late = r.pass && m.spare >= 30; r.air = m.spare;
+    r.rows = [['Marks', 400 * all.reduce((a, x) => a + c(x, .5, 7), 0) / all.length, 400], ['Air left', 300 * clamp((m.spare || 0) / 40, 0, 1), 300], ['Softness', 100 * c(r.vy, 3, 10) + 50 * c(r.vh, .5, 5), 150], ['Fuel', 150 * clamp(L.hoverSec / 45, 0, 1), 150]]; }
+  else { const l = L.load, b = [l.p[0] - l.up[0] * l.h, l.p[2] - l.up[2] * l.h]; r.miss = Math.hypot(b[0] - m.at[0], b[1] - m.at[1]); r.hit = l.hit; r.safe = !L.wreck; r.broke = l.hit > 3; r.ok = r.safe && m.over && !r.broke; r.inside = r.miss <= m.ring; r.blast = near(m, ...b); r.kind = L.wreck ? 'lost' : r.kind; r.pass = !!(r.ok && r.inside && !r.blast); r.bull = r.pass && r.miss <= 1.5; r.late = r.pass && l.hit <= 1;
+    r.rows = [['Mark', 450 * c(r.miss, .4, m.ring), 450], ['Softness', 350 * c(l.hit, .6, 3), 350], ['Fuel', 200 * clamp(L.hoverSec / 60, 0, 1), 200]]; }
+  if (!r.pass) r.rows.forEach(x => x[1] = 0); r.rows.forEach(x => x[1] = Math.round(x[1])); r.score = Math.round(r.rows.reduce((a, x) => a + x[1], 0) * (L.easy ? 1 : 1.25)); return r;
 }
 
 // ---------------------------------------------------------------- save her: thrown in tumbling, one after another, until you lose one
