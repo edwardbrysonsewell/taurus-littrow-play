@@ -32,6 +32,14 @@ const key = (x, z) => Math.floor(x / GC) * 4096 + Math.floor(z / GC);
 export function rocksNear(x, z, rad, out = []) {
   out.length = 0; const n = Math.ceil(rad / GC), i0 = Math.floor(x / GC), j0 = Math.floor(z / GC);
   for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) { const c = world.grid.get(i * 4096 + j); if (c) for (const r of c) if (Math.hypot(r.x - x, r.z - z) < rad + r.r) out.push(r); }
+  if (world.wild) wild(x, z, rad, out); return out;
+}
+// Boulders over the rest of the valley, for free flight. Ours, not the map's: the same ones every time, worked out as you come near
+const WC = 34, wcell = new Map();
+export function wild(x, z, rad, out = []) {
+  for (let i = Math.floor((x - rad - 4) / WC); i <= (x + rad + 4) / WC; i++) for (let j = Math.floor((z - rad - 4) / WC); j <= (z + rad + 4) / WC; j++) {
+    const k = i * 65536 + j; let r = wcell.get(k); if (r === undefined) { let h = Math.imul(i * 374761393 + j * 668265263 | 0, 1274126177); h ^= h >>> 13; const a = (h >>> 0) / 4294967296, b = (Math.imul(h, 48271) >>> 0) / 4294967296, c = (Math.imul(h, 69621) >>> 0) / 4294967296, X = (i + b) * WC, Z = (j + c) * WC, A = world.home.A; r = null; if (a < .62 && Math.max(Math.abs(X - A.x), Math.abs(Z - A.zc)) > A.half) { const q = .55 + 7.5 * (a / .62) ** 6, g = height(X, Z); r = { x: X, z: Z, r: q, g, y: g + q * .2 }; } if (wcell.size > 20000) wcell.clear(); wcell.set(k, r); }
+    if (r && Math.hypot(r.x - x, r.z - z) < rad + r.r) out.push(r); }
   return out;
 }
 function samp(m, x, z) {

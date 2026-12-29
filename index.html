@@ -87,11 +87,21 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
 #lv{position:absolute;left:calc(12px + var(--l));bottom:calc(10px + var(--b));width:150px;height:min(236px,54vh);display:none}#lv canvas{width:100%;height:100%;display:block}
 #abort{display:none;position:absolute;right:calc(18px + var(--r));top:calc(178px + var(--t));width:96px;height:50px;border-radius:8px;pointer-events:auto;font:600 22px/1 "Saira Condensed",sans-serif;color:#15140f;background:#f0b92e;box-shadow:inset 0 0 0 3px #15140f,0 0 0 2px #f0b92e}#abort.no{background:#4a463c;color:#a39f94;box-shadow:none}#abort.hot{animation:hot .5s infinite alternate}@keyframes hot{to{background:#ff5a36;box-shadow:inset 0 0 0 3px #15140f,0 0 26px 6px rgba(255,90,54,.8)}}
 .mis #lv,.mis #abort{display:block}.mis #gate,.mis #rod,.mis #take,.mis #lever{display:none!important}
-#realB{grid-column:span 2}#grid small{font-size:13px;color:#b5b2aa}#grid .next small{color:#4b483f}
+#grid small{font-size:13px;color:#b5b2aa}#grid .next small{color:#4b483f}
 #air{position:absolute;left:calc(18px + var(--l));top:calc(112px + var(--t));font-size:14px;text-shadow:0 1px 3px #000,0 0 10px #000}#air b{font:600 25px/1 "Saira Condensed",sans-serif;margin-right:3px}
 .run #cross,.run #view,.dive #view,.trb #view{display:none}
 #sw{display:none;position:absolute;pointer-events:auto;gap:7px}.trb #sw{display:grid}#sw button{width:92px;height:48px;border-radius:7px;background:#24231f;color:#f1efea;box-shadow:inset 0 0 0 2px #8f8b82;font:600 20px/1 "Saira Condensed",sans-serif}#sw.alert button{box-shadow:inset 0 0 0 2px #f0b92e}#sw.lock button{opacity:.4;box-shadow:inset 0 0 0 2px #ff5a36}#sw button.good{background:#2f7a4c}#sw button.bad{background:#a3210d}
 #sw{right:calc(18px + var(--r));top:calc(178px + var(--t))}@media(min-aspect-ratio:1/1){#sw{grid-template-columns:repeat(4,auto);right:auto;top:auto;left:calc(172px + var(--l));bottom:calc(12px + var(--b))}#sw button{width:84px}}
+#shopB{display:none}.free #shopB{display:block}.free #cross,.free #view,.free #abort{display:none!important}.free #tools{top:calc(12px + var(--t))}#marks span{position:absolute;left:0;top:0;font-size:13px;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 8px #000;border-bottom:1.5px solid #e9b04a;padding-bottom:2px}
+#marks .halt{width:132px;height:11px;border:solid #f1efea;border-width:0 3px 3px;padding:0;text-indent:140px;font-weight:700;line-height:9px}#marks .halt.bad{border-color:var(--bad)}
+/* workshop */
+#shop{justify-content:space-between;gap:10px;background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.62) 48%,transparent 66%)}#shop header{display:flex;gap:14px;align-items:center;width:min(470px,100%)}#shN{flex:1;min-width:0;height:44px;background:none;border:0;border-bottom:1px solid #8b8880;border-radius:0;color:var(--w);font:600 30px/1 "Saira Condensed",sans-serif;padding:0;outline-offset:3px;-webkit-user-select:text;user-select:text}#shP{display:flex;gap:6px}#shP .on,#k_brain .on{background:var(--w);color:#15140f}
+#parts{display:grid;grid-template-columns:auto minmax(0,1fr) 122px;gap:2px 14px;align-items:center;width:min(470px,100%);font-size:14px}#parts span{font-size:13px;color:#cfccc5;line-height:1.2}.sl{height:42px;position:relative;touch-action:none;cursor:pointer}.sl::before{content:"";position:absolute;left:0;right:0;top:19px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold) calc(13px + (100% - 26px)*var(--v,0)),#4b4942 0)}.sl::after{content:"";position:absolute;top:8px;left:calc((100% - 26px)*var(--v,0));width:26px;height:26px;border-radius:6px;background:var(--w)}
+#k_brain{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#k_brain button{height:44px;border-radius:8px;background:#24231f;font-size:13px}#shop .picks{align-items:center}#shop .pick{padding:9px 26px;min-height:50px;flex:0 0 auto}#shR{font-size:13px;color:#cfccc5;margin:0}
+#shF{position:absolute;right:calc(18px + var(--r));bottom:calc(16px + var(--b));padding:10px 14px;border-radius:8px;background:rgba(12,12,11,.72);display:grid;grid-template-columns:auto auto;gap:6px 22px;font-size:13px;color:#d0cdc6;text-shadow:0 1px 3px #000}#shF b{display:block;font:600 27px/1 "Saira Condensed",sans-serif;color:var(--w)}#shF em{font:400 13px B612,sans-serif;margin-left:3px}
+@media(max-aspect-ratio:1/1){#shop{justify-content:flex-end;background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,.72) 54%,transparent 74%)}#shF{position:static;padding:0;background:none;order:1;grid-template-columns:repeat(4,auto);gap:6px 10px;justify-content:space-between}#shF b{font-size:23px}#shop header{order:0}#parts{order:2;grid-template-columns:auto minmax(0,1fr) 104px;gap:2px 10px}#shop .picks{order:3}#shop .main{flex:1 1 0}}
+@media(min-aspect-ratio:1/1) and (max-height:384px),(min-aspect-ratio:1/1) and (max-width:780px){#shop{padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b));gap:4px;background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.66) 58%,transparent 76%),linear-gradient(0deg,rgba(0,0,0,.8),transparent 26%)}#shop header,#parts{width:min(400px,62vw)}#shN{font-size:26px}#parts{grid-template-columns:auto minmax(0,1fr) 104px;gap:0 12px}.sl{height:40px}.sl::before{top:18px}.sl::after{top:7px}#k_brain{grid-column:span 2}#k_brain button{height:40px}#brainT,#shR{display:none}#shop .pick{padding:7px 20px;min-height:44px}#shF{padding:0;background:none;grid-template-columns:repeat(4,auto);gap:0 13px;bottom:calc(10px + var(--b))}#shF b{font-size:22px}}
+@media(max-width:350px){#brainT{display:none}#k_brain{grid-column:span 2}#shF{font-size:12px}}
 #edge{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 70px 4px #ff3a1c}
 #arrow{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px;display:none}#plumb{position:absolute;left:0;top:0;width:0;border-left:1.5px dashed rgba(241,239,234,.5);transform-origin:0 0;display:none}
 #fault{position:absolute;left:50%;top:calc(12px + var(--t));transform:translateX(-50%);background:#a3210d;color:#fff;padding:7px 18px 8px;border-radius:5px;text-align:center;font-size:13px;white-space:nowrap}#fault b{display:block;font:600 24px/1.05 "Saira Condensed",sans-serif}
@@ -99,7 +109,7 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
 @media(prefers-reduced-motion:reduce){#abort.hot{animation:none;background:#ff5a36}}
 @media(max-aspect-ratio:1/1){.menu{width:100%}.menu .pick{padding:12px 14px}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#res,#brief{justify-content:flex-end}#res{background:linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,.5) 52%,transparent 78%)}#fault{top:calc(122px + var(--t));left:calc(18px + var(--l));transform:none}#rM{gap:14px}#lv{height:250px}#res .pick{flex:1 1 0;padding:12px 10px;text-align:center}#res .main{flex:1 1 100%}.mis #cap{left:calc(18px + var(--l));transform:none;top:calc(122px + var(--t));width:calc(100% - 196px);text-align:left}.mis #lamp{top:calc(236px + var(--t))}}
 @media(max-aspect-ratio:1/1){.sheet,#end{background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,.4) 45%,transparent 72%);justify-content:flex-end}#cap{top:calc(178px + var(--t));width:86vw}#lamp{top:calc(240px + var(--t))}#stop{bottom:calc(178px + var(--b))}.pick{flex:1 1 100%;max-width:none}#rows{gap:3px 12px}}
-@media(min-aspect-ratio:1/1) and (max-height:520px){.menu{grid-template-columns:repeat(3,minmax(0,1fr));width:min(560px,100%)}.menu .main{grid-column:span 3}#realB{grid-column:span 2}}
+@media(min-aspect-ratio:1/1) and (max-height:520px){.menu{grid-template-columns:repeat(3,minmax(0,1fr));width:min(560px,100%)}.menu .main{grid-column:span 3}}
 @media(max-height:350px){#dials .big{font-size:30px}#gate{top:calc(106px + var(--t))}.sheet{gap:9px;padding-top:12px;padding-bottom:12px}}
 </style>
 </head>
@@ -113,6 +123,7 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
   <div id="load">Loading the valley<i></i></div>
   <div id="picks" class="menu hide">
     <button class="pick main" id="play"><b></b><span></span></button>
+    <button class="pick" id="valley"><b>The valley</b><span></span></button>
     <button class="pick" id="places"><b>Places</b><span></span></button>
     <button class="pick" id="calls"><b>Calls</b><span></span></button>
     <button class="pick" id="save"><b>Save her</b><span></span></button>
@@ -122,6 +133,9 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
   <div id="opts" class="opts hide"><button id="oHand"></button><button id="oGhost"></button><button id="oSnd"></button></div>
 </section>
 <section id="list" class="sheet hide"><header><div><h1>Places</h1><p>The flights are made up. The ground is real.</p></div><button class="sm" id="listX">Back</button></header><div id="grid"></div></section>
+<section id="shop" class="sheet hide"><header><input id="shN" maxlength="14" aria-label="Name of the ship" autocomplete="off" autocapitalize="words" spellcheck="false"><span id="shP"><button class="sm">Gentle</button><button class="sm">Quick</button><button class="sm">Wild</button></span></header>
+  <div id="parts"><label>Engine</label><div class="sl" id="k_engine" role="slider" tabindex="0" aria-label="Engine" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Tanks</label><div class="sl" id="k_tanks" role="slider" tabindex="0" aria-label="Tanks" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Steering jets</label><div class="sl" id="k_jets" role="slider" tabindex="0" aria-label="Jets" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Legs</label><div class="sl" id="k_legs" role="slider" tabindex="0" aria-label="Legs" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Computer</label><div id="k_brain"><button>Off</button><button>Some</button><button>Full</button></div><span id="brainT"></span></div>
+  <div class="picks"><button class="pick main" id="shGo"><b>Fly</b></button><button class="pick" id="shX"><b>Back</b></button><p id="shR"></p></div><div id="shF" class="num"></div></section>
 <section id="brief" class="sheet hide"><h1 id="bT"></h1><p id="bO"></p><p class="tip" id="bH"></p><div class="picks"><button class="pick main" id="bGo"><b>Go</b></button><button class="pick" id="bX"><b>Back</b></button></div></section>
 <section id="real" class="sheet hide"><h1 class="big">The real landing</h1><p style="margin:0;max-width:46ch;color:#d3d0c9">December 11, 1972. You are 1,000 metres above the valley where Apollo 17 landed, and the planned spot is full of boulders. Pick a better one and set her down.</p>
   <div class="picks">
@@ -132,13 +146,13 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
   <div class="opts"><button id="oFuel"></button><button id="oThr"></button><button id="oRing"></button><button id="oVoice"></button></div>
 </section>
 <div id="hud" class="hide">
-  <div id="edge"></div><div id="plumb"></div><svg id="arrow" viewBox="0 0 34 34"><path d="M17 3 30 29 17 22 4 29Z" fill="#e9b04a" stroke="#000" stroke-width="1.5"/></svg>
+  <div id="edge"></div><div id="marks"><span></span><span></span><span></span><span></span><span class="halt"></span></div><div id="plumb"></div><svg id="arrow" viewBox="0 0 34 34"><path d="M17 3 30 29 17 22 4 29Z" fill="#e9b04a" stroke="#000" stroke-width="1.5"/></svg>
   <div id="dials" class="num">
     <div><small>Height</small><span class="big" id="dH"></span></div><div><small>Falling</small><span class="big" id="dV"></span></div>
     <div class="mid"><small>Hover fuel</small><span class="big" id="dF"></span></div><div class="mid"><small id="lT">Tilt</small><span class="big" id="dT"></span></div>
   </div>
   <canvas id="gate"></canvas><canvas id="cross"></canvas>
-  <div id="tools"><button class="sm" id="view">Window</button><button class="sm" id="pause" aria-label="Pause">II</button></div>
+  <div id="tools"><button class="sm" id="shopB">Workshop</button><button class="sm" id="view">Window</button><button class="sm" id="pause" aria-label="Pause">II</button></div>
   <div id="cap"><div id="say"></div><div id="cue"></div></div>
   <div id="air" class="hide"></div><div id="lamp" class="hide">Contact</div><div id="fault" class="hide"></div><div id="lv"><canvas id="lvc"></canvas></div><button id="abort">Abort</button><div id="sw"><button data-k="jets">Jets</button><button data-k="tanks">Tanks</button><button data-k="radar">Radar</button><button data-k="engine">Engine</button></div><div id="spot"></div>
   <button id="take"><b>Take over</b>Fly it by hand</button>
