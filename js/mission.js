@@ -1,5 +1,5 @@
 // Every flight: where it starts, where it must end, and what goes wrong. No graphics, so the tests can fly it all.
-import { height, spot, FT, G } from './world.js'; import { judge, SHIPS } from './physics.js';
+import { height, spot, FT, G, rocksNear } from './world.js'; import { judge, SHIPS } from './physics.js';
 const RAD = Math.PI / 180, clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 export const SITE = [-28, 6];                      // Challenger's planned spot; the boulders lying across it are ours
 export function rng(seed) { let s = seed * 7919 + 13 | 0; return () => { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0; let t = Math.imul(s ^ s >>> 13, 3266489917); return ((t ^ t >>> 16) >>> 0) / 4294967296; }; }
@@ -55,11 +55,38 @@ export const CALLS = [
   { id: 'supply', name: 'Supply drop', ship: 'lifter', place: 'valley', at: [190, 100], ring: 6, from: 88, alt: 95, dist: 190, fall: 1, speed: 7, fuel: 135, load: { kind: 'crate', m: 2200, h: 2.6 },
     props: [{ kind: 'habitat', x: 178, z: 116, keep: 7 }],
     order: 'Two tonnes of food and water hang eleven metres below you. Set them down on the pad beside the base, then let go.', tip: 'Nothing stops a swing up here. Move gently, stop early, and wait for the load to hang still.', marks: ['On the pad', 'Within 1.5 m', 'Set down softly'] },
+  { id: 'storm', name: 'Run for it', ship: 'runner', place: 'camelot', run: true, time: 62, speed: 20, hold: 4, from: 90, start: [-430, -60], ...course(),
+    order: 'A meteorite shower is coming down and the shelter door is closing. Go flat out across Camelot crater: over the rim, down through the dark, and up the far side.', tip: 'Right thumb steers; push up for speed. Left thumb sets your height. Low flying, light gates and near misses build your streak.', marks: ['Through the door', 'Every gate', '5 close calls'] },
 ];
-export const fresh = m => m.stops ? { ...m, ...m.stops[0], leg: 0, left: m.air, hold: 0, misses: [], told: 0, aboard: false, failed: '', blast: false, final: false, spare: 0 } : { ...m, over: 0 };        // one flight's own copy
+function course() {                                // light gates [x, z, half width], and boulders strewn between them, never in a gate or in the dark
+  const gates = [[-540, -64, 7], [-640, -80, 7], [-745, -112, 7], [-850, -138, 8], [-960, -146, 8], [-1070, -134, 7], [-1175, -110, 7], [-1280, -112, 7], [-1385, -138, 7], [-1490, -152, 7], [-1595, -140, 7], [-1700, -118, 20]], r = rng(41), rocks = [], clear = [];
+  const P = [[-430, -60], ...gates]; for (let i = 1; i < P.length; i++) { const [x0, z0] = P[i - 1], [x1, z1] = P[i], l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l, nz = (x1 - x0) / l; for (let d = 0; d < l; d += 10) clear.push([x0 + (x1 - x0) * d / l, z0 + (z1 - z0) * d / l, x0 + (x1 - x0) * d / l < -830 && x1 > -1130 ? 11 : 4]);
+    if (x1 < -790 && x1 > -1140) continue; const put = (t, side, R) => { const x = x0 + (x1 - x0) * t + nx * side, z = z0 + (z1 - z0) * t + nz * side; if (!rocks.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + R + (q[2] > 5.9 ? 9 : 5.5)) && !gates.some(g => Math.hypot(g[0] - x, g[1] - z) < g[2] + R + 3)) rocks.push(R > 5.9 ? [x, z, R, .1] : [x, z, R]); };
+    if (i > 1) put(.5 + .04 * r(), (i % 2 ? 1 : -1) * (r() < .25 ? -1 : 1) * (3.6 + 1.8 * r()) * (i === 2 ? 1.7 : 1.15), 6 + r()); for (let k = 0; k < (i === 1 ? 8 : 22); k++) { const e = r() < .5 ? -1 : 1; put(.14 + .74 * r(), e * (9 + 27 * r()), 1.6 + 2.8 * r() ** 1.6); }; }
+  return { gates, rocks, clear, at: gates[0].slice(0, 2), ring: gates[0][2] };
+}
+export const holdOf = u => 1.1 + 24 * u * u, leverOf = h => Math.sqrt((h - 1.1) / 24);      // lever to metres above the ground
+export function runStart(m) { const [x, z] = m.start, d = [m.gates[0][0] - x, m.gates[0][1] - z], l = Math.hypot(...d), dx = d[0] / l, dz = d[1] / l; return { ship: 'runner', p: [x, height(x, z) + SHIPS.runner.cg + m.hold, z], v: [dx * m.speed, 0, dz * m.speed], q: turn([0, 1, 0], Math.atan2(dx, dz)), fuel: 75, mode: 'P66', easy: true, hold: m.hold, target: m.at.slice() }; }
+const alongOf = (m, i) => { const a = i ? m.gates[i - 1] : m.start, b = m.gates[i], c = m.gates[i + 1] || b, u = [b[0] - a[0], b[1] - a[1]], w = [c[0] - b[0], c[1] - b[1]], n = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l]; }, p = n(u), q = c === b ? p : n(w); return n([p[0] + q[0], p[1] + q[1]]); };      // a gate faces halfway between the way in and the way out
+export const gateFace = m => m.gates.map((g, i) => alongOf(m, i));
+export const TALL = 8; const HIGH = 9;                         // gate height; how high you may go before the streak breaks
+function running(L, m, dt, rnd) {
+  const out = [], [px, , pz] = L.p, h = L.alt(), sp = Math.hypot(L.v[0], L.v[2]); m.left -= dt; m.t += dt;
+  const lose = why => { if (m.chain > 1) out.push(['lost', why]); m.chain = 1; };
+  if (m.over) return out; if (m.left <= 0) { m.failed = 'door'; return [['door']]; }
+  m.top = Math.max(m.top, sp); if (h < 6 && sp > 12) { const g = 12 * clamp((6.5 - h) / 4.5, 0, 1) * m.chain * dt; m.low += dt; m.pts += g; m.ptLow += g; } m.high = h > HIGH ? m.high + dt : 0; if (m.high > .9) lose('Too high');
+  { const g = m.gates[m.leg], [ax, az] = alongOf(m, m.leg), a = (px - g[0]) * ax + (pz - g[1]) * az, s = Math.abs((px - g[0]) * -az + (pz - g[1]) * ax), last = m.leg === m.gates.length - 1; if (a > 0) { const ok = s < g[2] && h < TALL + .3; if (last) { if (s < 45 && a < 45 && h < TALL + .3) { m.over = 1; m.hits++; out.push(['home']); } else m.past = 1; } else { if (ok) { m.hits++; m.chain = Math.min(m.chain + 1, 20); m.pts += 40 * m.chain; m.ptGate += 40 * m.chain; out.push(['gate', m.chain]); } else { lose('Missed the gate'); out.push(['miss', m.leg]); } m.leg++; m.at = m.gates[m.leg].slice(0, 2); m.ring = m.gates[m.leg][2]; } } }
+  m.cool -= dt; const near = new Map(); for (const r of rocksNear(px, pz, 5, m._r)) { if (r.r < .7) continue; const d = Math.hypot(r.x - px, r.y - L.p[1], r.z - pz) - r.r - .75, was = m.seen.get(r); near.set(r, d); if (was !== undefined && d > was && was < 2.4 && m.cool <= 0 && sp > 14 && !m.took.has(r)) { m.took.add(r); m.cool = .25; m.close++; m.chain = Math.min(m.chain + 1, 20); const g = 25 * m.chain * (was < 1 ? 2 : 1); m.pts += g; m.ptNear += g; m.best = Math.min(m.best, was); out.push(['close', Math.max(was, .1), r]); } } m.seen = near; m.bestChain = Math.max(m.bestChain, m.chain);
+  // the shower: most fall beside the line, some straight ahead of you
+  m.next -= dt; if (m.next <= 0 && m.leg < m.gates.length - 1) { m.next = lerp(2.6, 1.3, m.leg / m.gates.length) * (.7 + .6 * rnd()); const ahead = sp * (1.5 + .7 * rnd()), side = rnd() < .22 ? (rnd() - .5) * 5 : (rnd() < .5 ? -1 : 1) * (9 + 22 * rnd()), [dx, dz] = L.dir, x = px + dx * ahead - dz * side, z = pz + dz * ahead + dx * side; m.pits.push({ x, z, t: 0, r: 2 + rnd() * 1.6 }); if (m.pits.length > 3) m.pits.shift(); out.push(['strike', m.pits[m.pits.length - 1]]); }
+  for (const q of m.pits) { q.t += dt; const d = Math.hypot(q.x - px, q.z - pz); if (!q.hit && q.t < 2.6 && d < q.r + .8 && h < 14) { q.hit = 1; const [dx, dz] = L.dir, s = (px - q.x) * -dz + (pz - q.z) * dx > 0 ? 1 : -1; L.v[1] += 2.6; L.v[0] += -dz * s * 3.5; L.v[2] += dx * s * 3.5; m.knocks++; lose('Blown off your line'); out.push(['knock']); } }
+  return out;
+}
+const lerp = (a, b, k) => a + (b - a) * k;
+export const fresh = m => m.run ? { ...m, past: 0, at: m.gates[0].slice(0, 2), ring: m.gates[0][2], leg: 0, left: m.time, t: 0, chain: 1, bestChain: 1, pts: 0, ptLow: 0, ptGate: 0, ptNear: 0, hits: 0, close: 0, low: 0, high: 0, top: 0, best: 9, cool: 0, knocks: 0, next: 4, pits: [], seen: new Map(), took: new Set(), _r: [], failed: '', over: 0 } : m.stops ? { ...m, ...m.stops[0], leg: 0, left: m.air, hold: 0, misses: [], told: 0, aboard: false, failed: '', blast: false, final: false, spare: 0 } : { ...m, over: 0 };        // one flight's own copy
 const near = (m, x, z) => (m.props || []).some(p => p.keep && Math.hypot(p.x - x, p.z - z) < p.keep);
-export function progress(L, m, dt) {                // moves a call along; returns what just happened
-  const out = []; if (L.wreck) return out;
+export function progress(L, m, dt, rnd = Math.random) {                // moves a call along; returns what just happened
+  const out = []; if (L.wreck) return out; if (m.run) return running(L, m, dt, rnd);
   if (m.stops) {
     if (!m.aboard && (m.left -= dt) <= 0 && !m.failed) { m.failed = 'air'; out.push(['air']); }
     const lastLeg = m.leg === m.stops.length - 1, off = Math.hypot(L.p[0] - m.at[0], L.p[2] - m.at[1]), set = !L.on && L.rest > .35 && L.tilt < 30;
@@ -71,6 +98,7 @@ export function progress(L, m, dt) {                // moves a call along; retur
   return out;
 }
 export function gradeCall(L, m) {
+  if (m.run) { const r = { kind: L.wreck ? 'lost' : 'good', miss: 0, vy: 0, vh: 0, tilt: 0, stroke: 0, nerve: 0, names: m.marks, fuelLeft: L.hoverSec, safe: !L.wreck && !!m.over, inside: !!m.over }; r.ok = r.pass = r.safe; r.bull = r.pass && m.hits === m.gates.length; r.late = r.pass && m.close >= 5; const door = Math.round(20 * Math.max(m.left, 0)); r.rows = [['Low flying', m.ptLow], ['Gates', m.ptGate], ['Close calls', m.ptNear], ['Time to spare', door]].map(([n, v]) => [n, r.pass ? Math.round(v) : 0]); r.score = r.rows.reduce((a, x) => a + x[1], 0); return r; }
   const r = judge(L, m.at), c = (x, a, b) => clamp((b - x) / (b - a), 0, 1), bad = ['lost', 'tipped', 'damaged'].includes(r.kind); r.fuelLeft = L.hoverSec; r.nerve = 0; r.names = m.marks;
   if (m.stops) { const all = [...m.misses, r.miss], worst = Math.max(...all); r.safe = r.kind !== 'lost' && r.kind !== 'tipped' && !m.failed; r.ok = r.safe && !bad; r.inside = m.final; r.blast = !!m.blast || near(m, L.p[0], L.p[2]); r.pass = r.ok && !!m.final && !r.blast; r.bull = r.pass && worst <= 2; r.late = r.pass && m.spare >= 30; r.air = m.spare;
     r.rows = [['Marks', 400 * all.reduce((a, x) => a + c(x, .5, 7), 0) / all.length, 400], ['Air left', 300 * clamp((m.spare || 0) / 40, 0, 1), 300], ['Softness', 100 * c(r.vy, 3, 10) + 50 * c(r.vh, .5, 5), 150], ['Fuel', 150 * clamp(L.hoverSec / 45, 0, 1), 150]]; }

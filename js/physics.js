@@ -42,14 +42,17 @@ FLYER.y0 = -FLYER.cg; FLYER.hull = []; for (let i = 0; i < 6; i++) { const a = i
 export const LIFTER = { ...LM, id: 'lifter', dry: 5600, isp: 305, full: 36000, tmax: 36000, tmin: 3400, jump: 9, cg: 3.2, padR: 4.6, I0: [17000, 19000, 17000], m0: 7000, arm: 2.6, asc: false, bellY: 1.9, hook: 2.2, cable: 11, probe: 1.2,
   lean: [15, 9], go: [3, .07, 15], gain: .20, sway: .5, spin: 14, cockpit: [.42, 1.32, 1.62], cam: 1.25, dust: 13500, dustH: 38 };
 LIFTER.y0 = -LIFTER.cg; LIFTER.hull = []; for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), z = Math.sin(a); LIFTER.hull.push([c * 2.3, LIFTER.y0 + 1.95, z * 2.3], [c * 2.2, LIFTER.y0 + 4.6, z * 2.2]); }
-export const SHIPS = { lm: LM, flyer: FLYER, lifter: LIFTER };
+// The same flyer let off the leash: all four engines at their full rating [R], and strong turning and downward jets that are ours, so she can hug the ground. [est]
+// dash: cruise, slowest and fastest m/s; hardest sideways, forward and downward push m/s2; seconds of ground she reads ahead
+export const RUNNER = { ...FLYER, full: 1957, tmax: 1957, tmin: 120, lag: .06, jet: 170, spin: 150, snap: 6, crash: 2.6, dash: { v: 23, lo: 12, hi: 33, side: 4.4, go: 2.6, press: 3.2, see: 2.2 } };
+export const SHIPS = { lm: LM, flyer: FLYER, lifter: LIFTER, runner: RUNNER };
 
 export class Lander {
   constructor(o = {}) {
     this.S = SHIPS[o.ship || 'lm']; this.p = o.p || [0, 200, 0]; this.v = o.v || [0, 0, 0]; this.q = o.q || [0, -Math.SQRT1_2, 0, Math.SQRT1_2]; this.w = [0, 0, 0];
     this.fuel = o.fuel ?? 1000; this.T = this.S.dry * G; this.cmdT = this.T; this.on = true; this.mode = o.mode || 'P64'; this.target = o.target || [0, 0]; this.steady = !!o.steady; this.easy = !!o.easy; this.fail = { quad: 0, surge: 0, leak: 0, ...o.fail }; this.asc = false; this.junk = null; this.manual = false; this.lever = .3;
     this.rod = o.rod ?? 0; this.w = o.w || this.w; this.stick = [0, 0]; this.yaw = 0; this.hold = null; this.jets = [0, 0, 0]; this.jetOn = 0; this.t = 0;
-    this.extra = 0; this.rising = false; this.load = null; if (o.load) { const h = this.hookPos(); this.load = { m: o.load.m, h: o.load.h || 2.6, p: [h[0], h[1] - this.S.cable, h[2]], v: this.v.slice(), up: [0, 1, 0], hung: true, pull: o.load.m * G, on: false, hit: 0, still: 0 }; }
+    this.extra = 0; this.rising = false; if (this.S.dash) { this.hold0 = o.hold || 3; this.press = this.face = this.climb = 0; this.dir = [0, 1]; } this.load = null; if (o.load) { const h = this.hookPos(); this.load = { m: o.load.m, h: o.load.h || 2.6, p: [h[0], h[1] - this.S.cable, h[2]], v: this.v.slice(), up: [0, 1, 0], hung: true, pull: o.load.m * G, on: false, hit: 0, still: 0 }; }
     this.legs = LEGS.map(() => ({ s: 0, load: 0, pen: 0, on: false, anchor: null, broken: false })); this.contact = false; this.down = false; this.rest = 0; this.bell = 0; this.hit = 0; this.wreck = false; this.ev = []; this.touch = null; this.tgo = 0; this.az = 0; this.ax = 0; this.dv = 0; this.guide();
   }
   get mass() { return this.asc ? ASC.m : this.S.dry + this.fuel + this.extra; }
@@ -95,6 +98,17 @@ export class Lander {
     for (let i = 0; i < 160 && Math.hypot(vx, vz) + Math.hypot(ux, uz) * 4 > .12; i++) { const dt = .1; let wx = (-vx - ux * g * .95) * kg / g, wz = (-vz - uz * g * .95) * kg / g; const l = Math.hypot(wx, wz); if (l > lim) { wx *= lim / l; wz *= lim / l; } const ex = wx - ux, ez = wz - uz, e = Math.hypot(ex, ez) || 1, k = Math.min(Math.sqrt(2.75 * e * ac), e * 2.2, this.S.spin * RAD) / e; rx += clamp(ex * k - rx, -ac, ac); rz += clamp(ez * k - rz, -ac, ac); ux += rx * dt; uz += rz * dt; vx += ux * g * dt; vz += uz * g * dt; x += vx * dt; z += vz * dt; } return [x, z];
   }
   abortDist() { let v = this.v[1], T = 0, d = 0, ang = Math.acos(clamp(this.up[1], -1, 1)), t = 0; while (v < 0 && t < 40) { const dt = .05; T += (ASC.T - T) * dt / .245; v += (T * Math.cos(ang) / ASC.m - G) * dt; d -= v * dt; ang = Math.max(ang - .2 * dt, 0); t += dt; } return d - ASC.base; }
+  // Flat out: the computer reads the ground ahead and holds the height you set; you steer and choose the speed. stick = [right, forward]
+  look() {
+    const D = this.S.dash, sp = Math.hypot(this.v[0], this.v[2]); if (sp > 1) this.dir = [this.v[0] / sp, this.v[2] / sp]; let up = -99; const y = this.p[1] - this.S.cg - this.hold0;
+    for (let t = .5; t <= D.see; t += .1) up = Math.max(up, (height(this.p[0] + this.v[0] * t, this.p[2] + this.v[2] * t) - y) / t); this.climb = up; if (this.down && this.alt() > .25) { this.down = this.contact = false; this.touch = null; for (const l of this.legs) l.was = false; }
+  }
+  dash() {
+    const D = this.S.dash, m = this.mass, up = this.up, [dx, dz] = this.dir, sp = Math.hypot(this.v[0], this.v[2]), [sx, sy] = this.stick, vT = D.v + (sy > 0 ? (D.hi - D.v) * sy : (D.v - D.lo) * sy), most = this.S.full / m * .97;
+    const ay = clamp(G + (this.climb - this.v[1]) / .3, -D.press + .4, most), lift = Math.max(ay, .45); this.press = Math.max(0, .45 - ay);
+    let aS = sx * D.side, aF = clamp((vT - sp) * .9, -D.go, D.go); const room = Math.sqrt(Math.max(most * most - lift * lift, .2)); aS = clamp(aS, -room, room); const r2 = Math.sqrt(Math.max(room * room - aS * aS, 0)); aF = clamp(aF, -r2, r2);
+    const w = [dx * aF - dz * aS, Math.max(lift, .9), dz * aF + dx * aS], l = Math.hypot(...w); this.cmdT = m * lift / Math.max(up[1], .3); const f = qrot(this.q, [0, 0, 1]), c = cross(f, [dx, 0, dz]); this.face = clamp((c[0] * up[0] + c[1] * up[1] + c[2] * up[2]) * 4, -2.5, 2.5); return w.map(x => x / l);
+  }
   stop() { if (this.on) { this.on = false; this.emit('stop'); } }
 
   control(dt) {
@@ -108,7 +122,8 @@ export class Lander {
       if (this.manual) this.cmdT = this.lever >= .99 ? this.S.full : this.S.tmin + clamp(this.lever / .9, 0, 1) * (this.S.tmax - this.S.tmin);
       else this.cmdT = m * (G + clamp((this.rod - this.v[1]) / (this.easy ? this.S.tau : 1.3), -1.35, 4.8)) / Math.max(up[1], .5);
       if (this.easy && up[1] < .3) this.cmdT = this.S.tmin;                    // on her side or upside down: idle until she is upright
-      if (this.asc) want = lean(-this.v[0] * .12, -this.v[2] * .12, 2.2, .2);
+      if (this.S.dash) want = this.dash();
+      else if (this.asc) want = lean(-this.v[0] * .12, -this.v[2] * .12, 2.2, .2);
       else if (this.easy) {                                               // push = how fast to go that way; let go = stop
         const h = Math.max(this.low(), 0), go = this.S.go, top = clamp(go[0] + h * go[1], go[0], go[2]) * Math.min(sl, 1) ** 1.6, k = sl > .04 ? top / sl : 0, ah = this.T / m, lim = this.S.lean[0] + this.S.lean[1] * clamp((h - 12) / 50, 0, 1);
         const l = this.load, dx = l && l.hung ? (l.v[0] - this.v[0]) * this.S.sway : 0, dz = l && l.hung ? (l.v[2] - this.v[2]) * this.S.sway : 0;      // easy handling also chases the load a little, which kills the swing
@@ -117,9 +132,9 @@ export class Lander {
         const k = Math.min(sl, 1), w = this.S.maxRate * .8 * k * (.22 + .78 * k * k), dx = sx / sl, dz = sz / sl; rate = [dz * w, 0, -dx * w]; this.hold = null;    // up x dir
       } else if (this.steady) { const a = [clamp(-this.v[0] * .16, -.42, .42), G, clamp(-this.v[2] * .16, -.42, .42)], l = Math.hypot(...a); want = a.map(x => x / l); }
     }
-    if (want) { const c = cross(up, want), s = Math.hypot(...c), ang = Math.atan2(s, up[0] * want[0] + up[1] * want[1] + up[2] * want[2]), k = s > 1e-6 ? (this.easy || this.asc ? Math.min(Math.sqrt(1.1 * ang * this.S.jet * this.S.arm * (this.fail.quad ? 2 : 4) / this.inertia()[0]), ang * 2.2, this.S.spin * RAD) : Math.min(ang * .9, 10 * RAD)) / s : 0; rate = c.map(x => x * k); this.hold = null; }
+    if (want) { const c = cross(up, want), s = Math.hypot(...c), ang = Math.atan2(s, up[0] * want[0] + up[1] * want[1] + up[2] * want[2]), k = s > 1e-6 ? (this.easy || this.asc ? Math.min(Math.sqrt(1.1 * ang * this.S.jet * this.S.arm * (this.fail.quad ? 2 : 4) / this.inertia()[0]), ang * (this.S.snap || 2.2), this.S.spin * RAD) : Math.min(ang * .9, 10 * RAD)) / s : 0; rate = c.map(x => x * k); this.hold = null; }
     // digital autopilot: 100 lb jets are on or off, never in between
-    const wb = this.w, rb = qinv(this.q, rate), J = this.jets; rb[1] = this.yaw * 8 * RAD; let still = !want && sl <= .04 && !this.yaw;
+    const wb = this.w, rb = qinv(this.q, rate), J = this.jets; rb[1] = this.S.dash ? this.face : this.yaw * 8 * RAD; let still = !want && sl <= .04 && !this.yaw;
     if (still && !this.hold && Math.hypot(...wb) < 1 * RAD) this.hold = this.q.slice();        // attitude hold latches below 1 deg/s [C]
     let e = [0, 0, 0]; if (still && this.hold) { const d = qmul([-this.q[0], -this.q[1], -this.q[2], this.q[3]], this.hold), s = d[3] < 0 ? -2 : 2; e = [d[0] * s, d[1] * s, d[2] * s]; }
     const I = this.inertia(), live = !(this.down && (this.rest > .4 || this.S.hop && !this.on)) && !this.wreck; let n = 0;
@@ -129,10 +144,11 @@ export class Lander {
   inertia() { if (this.asc) return ASC.I; const k = this.mass / this.S.m0; return [this.S.I0[0] * k, this.S.I0[1] * k, this.S.I0[2] * k]; }
 
   step(dt) {                                       // one display frame, cut into small steps when near the ground
+    if (this.S.dash) this.look();
     if (this.junk && !this.junk.hit) { const j = this.junk; j.v[1] -= G * dt; for (let k = 0; k < 3; k++) j.p[k] += j.v[k] * dt; const d = qmul(j.q, j.w.map(x => x * dt / 2).concat(0)); for (let k = 0; k < 4; k++) j.q[k] += d[k]; qn(j.q); if (j.p[1] - this.S.cg + .6 < height(j.p[0], j.p[2])) { j.hit = true; this.emit('junk', j.p.slice()); } }
-    const near = this.alt() < 12 || this.down, h = near ? 1 / 960 : 1 / 240, n = Math.max(1, Math.round(dt / h)); for (let i = 0; i < n; i++) this.sub(dt / n); this.t += dt;
+    const near = this.alt() < 12 || this.down, h = near ? this.S.dash ? 1 / 480 : 1 / 960 : 1 / 240, n = Math.max(1, Math.round(dt / h)); for (let i = 0; i < n; i++) this.sub(dt / n); this.t += dt;
     const v = Math.hypot(...this.v), w = Math.hypot(...this.w); this.rest = this.down && v < .06 && w < .012 ? this.rest + dt : 0;
-    if (this.rising) { this.settled = 0; if (this.alt() > 1 || this.rod <= 0) { this.rising = false; this.touch = null; for (const l of this.legs) l.was = false; } } else if (this.legs.filter(l => l.on).length >= 3 || (this.S.hop && this.down && v < .25 && this.rod <= 0 && this.alt() < .25)) { this.settled = (this.settled || 0) + dt; if (this.on && this.settled > (this.cutoff || 1.6)) this.stop(); } else this.settled = 0;
+    if (this.rising) { this.settled = 0; if (this.alt() > 1 || this.rod <= 0) { this.rising = false; this.touch = null; for (const l of this.legs) l.was = false; } } else if (this.legs.filter(l => l.on).length >= 3 || (this.S.hop && this.down && v < .25 && this.rod <= 0 && this.alt() < .25)) { this.settled = (this.settled || 0) + dt; if (this.on && !this.S.dash && this.settled > (this.cutoff || 1.6)) this.stop(); } else this.settled = 0;
   }
   sub(dt) {
     this.control(dt);
@@ -143,7 +159,7 @@ export class Lander {
     this.T += (goal - this.T) * Math.min(1, dt / (this.on ? this.S.lag : .6)); if (!this.on && this.T < 30) this.T = 0;
     if (!this.asc) this.fuel = Math.max(0, this.fuel - this.T / (this.S.isp * G0) * dt);
     const m = this.mass, up = this.up, F = [up[0] * this.T, up[1] * this.T - m * G, up[2] * this.T], j = (this.fail.quad ? 2 : 4) * this.S.jet * this.S.arm, tb = [this.jets[0] * j, this.jets[1] * j, this.jets[2] * j], tw = [0, 0, 0];
-    this.dv = this.T / m;
+    this.dv = this.T / m; if (this.press && this.on) F[1] -= this.press * m;
     const ww = qrot(this.q, this.w);
     const push = (P, f) => { const r = [P[0] - this.p[0], P[1] - this.p[1], P[2] - this.p[2]], c = cross(r, f); for (let i = 0; i < 3; i++) { F[i] += f[i]; tw[i] += c[i]; } };
     const velAt = P => { const c = cross(ww, [P[0] - this.p[0], P[1] - this.p[1], P[2] - this.p[2]]); return [this.v[0] + c[0], this.v[1] + c[1], this.v[2] + c[2]]; };

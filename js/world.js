@@ -25,7 +25,7 @@ export async function setPlace(name, get, inflate) {
 }
 // Lay out the boulders: the baked ones, less any cleared circles, plus extras for one mission
 export function dress(extra = [], clear = []) {
-  world.rocks = world.stock.filter(r => !clear.some(c => Math.hypot(r.x - c[0], r.z - c[1]) < c[2] + r.r)); for (const [x, z, r] of extra) { const g = height(x, z); world.rocks.push({ x, z, r, g, y: g - .25 * r }); }
+  world.rocks = world.stock.filter(r => !clear.some(c => Math.hypot(r.x - c[0], r.z - c[1]) < c[2] + r.r)); for (const [x, z, r, k = -.25] of extra) { const g = height(x, z); world.rocks.push({ x, z, r, g, y: g + k * r }); }
   world.grid.clear(); for (const r of world.rocks) { const k = key(r.x, r.z); if (!world.grid.has(k)) world.grid.set(k, []); world.grid.get(k).push(r); } world.dressed = (world.dressed || 0) + 1;
 }
 const key = (x, z) => Math.floor(x / GC) * 4096 + Math.floor(z / GC);
