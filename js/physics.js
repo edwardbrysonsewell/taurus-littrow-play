@@ -173,11 +173,13 @@ export class Lander {
     this.control(dt);
     if (this.fail.leak) this.fuel = Math.max(0, this.fuel - this.fail.leak * dt);
     if (this.on && !this.asc && this.fuel <= 0) { this.on = false; this.emit('dry'); }
+    if (this.fail.jet) this.fail.jet.t += dt;
     let goal = !this.on ? 0 : this.asc ? ASC.T : this.cmdT > this.S.tmax * this.S.jump ? this.S.full : clamp(this.cmdT, this.S.tmin, this.S.tmax);
     if (this.fail.surge && this.on && !this.asc) { this.sg = clamp((this.sg || 0) + (clamp(this.cmdT, this.S.tmin, this.S.full) - this.T) * dt, -9000 * this.S.k, 9000 * this.S.k); this.sgT = (this.sgT || 0) - dt; if (this.sgT <= 0 && (this.sg > 0) !== !!this.sgOn) { this.sgOn = this.sg > 0; this.sgT = .28; this.emit('surge', this.sgOn); } goal = this.sgOn ? this.S.full : this.S.tmin; }   // valve sticks at one end or the other
+    if (this.fail.stuck && this.on && !this.asc) goal = clamp(this.fail.stuck * this.mass, this.S.tmin, this.S.full);      // the throttle has frozen: the lever does nothing
     this.T += (goal - this.T) * Math.min(1, dt / (this.on ? this.S.lag : .6)); if (!this.on && this.T < 30) this.T = 0;
     if (!this.asc) this.fuel = Math.max(0, this.fuel - this.T / (this.S.isp * G0) * dt);
-    const m = this.mass, up = this.up, F = [up[0] * this.T, up[1] * this.T - m * G, up[2] * this.T], j = (this.fail.quad ? 2 : 4) * this.S.jet * this.S.arm, tb = [this.jets[0] * j, this.jets[1] * j, this.jets[2] * j], tw = [0, 0, 0];
+    const m = this.mass, up = this.up, F = [up[0] * this.T, up[1] * this.T - m * G, up[2] * this.T], j = (this.fail.quad ? 2 : 4) * this.S.jet * this.S.arm, tb = [this.jets[0] * j, this.jets[1] * j, this.jets[2] * j], tw = [0, 0, 0]; if (this.fail.jet && !this.down && !this.asc) { const s = this.fail.jet, k = j * Math.min((s.base || 1.03) + s.t * s.grow, 1.8); tb[0] += s.d[0] * k; tb[2] += s.d[1] * k; }      // a jet stuck open: the others hold her at first, then lose
     this.dv = this.T / m; if (this.press && this.on) F[1] -= this.press * m;
     const ww = qrot(this.q, this.w);
     const push = (P, f) => { const r = [P[0] - this.p[0], P[1] - this.p[1], P[2] - this.p[2]], c = cross(r, f); for (let i = 0; i < 3; i++) { F[i] += f[i]; tw[i] += c[i]; } };
@@ -229,7 +231,7 @@ export class Lander {
       const f = clamp(500000 * K * pen * (vn > 0 ? .12 : 1) - 22000 * K * vn, 0, 220000 * K), t = [v[0] - vn * n[0], v[1] - vn * n[1], v[2] - vn * n[2]], tl = Math.hypot(...t), fr = tl > 1e-4 ? Math.min(.5 * f, tl * 9000 * K) / tl : 0; push(P, [n[0] * f - t[0] * fr, n[1] * f - t[1] * fr, n[2] * f - t[2] * fr]); }
     if (any && !this.rising) this.down = true;
   }
-  save() { return { p: this.p.slice(), q: this.q.slice(), v: this.v.slice(), T: this.T, j: this.jets.slice(), s: this.legs.map(l => l.s), on: this.legs.map(l => l.on), t: this.t, wreck: this.wreck, smash: this.smash || 0, contact: this.contact, bell: this.bell, asc: this.asc, ship: this.S.id, seat: this.extra > 60, prey: this.prey && (this.load ? { p: [0, 1, 2].map(k => this.load.p[k] - this.load.up[k] * 1.5), up: this.load.up.slice(), q: this.prey.q.slice() } : { p: this.prey.p.slice(), q: this.prey.q.slice(), lost: this.prey.lost, burn: this.prey.burn > 0 }), hook: this.dive && [this.hookPos(), this.hookAt()], load: this.load && { man: this.load.man, p: this.load.p.slice(), up: this.load.up.slice(), hung: this.load.hung, hook: this.hookPos() }, junk: this.junk && { p: this.junk.p.slice(), q: this.junk.q.slice(), hit: this.junk.hit } }; }
+  save() { return { p: this.p.slice(), q: this.q.slice(), v: this.v.slice(), T: this.T, j: this.jets.slice(), stuck: this.fail.jet && !this.down ? this.fail.jet.d : null, s: this.legs.map(l => l.s), on: this.legs.map(l => l.on), t: this.t, wreck: this.wreck, smash: this.smash || 0, contact: this.contact, bell: this.bell, asc: this.asc, ship: this.S.id, seat: this.extra > 60, prey: this.prey && (this.load ? { p: [0, 1, 2].map(k => this.load.p[k] - this.load.up[k] * 1.5), up: this.load.up.slice(), q: this.prey.q.slice() } : { p: this.prey.p.slice(), q: this.prey.q.slice(), lost: this.prey.lost, burn: this.prey.burn > 0 }), hook: this.dive && [this.hookPos(), this.hookAt()], load: this.load && { man: this.load.man, p: this.load.p.slice(), up: this.load.up.slice(), hung: this.load.hung, hook: this.hookPos() }, junk: this.junk && { p: this.junk.p.slice(), q: this.junk.q.slice(), hit: this.junk.hit } }; }
 }
 
 export function judge(L, at = [0, 0]) {                         // what kind of landing was it?

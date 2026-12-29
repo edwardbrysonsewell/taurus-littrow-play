@@ -89,7 +89,9 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
 .mis #lv,.mis #abort{display:block}.mis #gate,.mis #rod,.mis #take,.mis #lever{display:none!important}
 #realB{grid-column:span 2}#grid small{font-size:13px;color:#b5b2aa}#grid .next small{color:#4b483f}
 #air{position:absolute;left:calc(18px + var(--l));top:calc(112px + var(--t));font-size:14px;text-shadow:0 1px 3px #000,0 0 10px #000}#air b{font:600 25px/1 "Saira Condensed",sans-serif;margin-right:3px}
-.run #cross,.run #view,.dive #view{display:none}
+.run #cross,.run #view,.dive #view,.trb #view{display:none}
+#sw{display:none;position:absolute;pointer-events:auto;gap:7px}.trb #sw{display:grid}#sw button{width:92px;height:48px;border-radius:7px;background:#24231f;color:#f1efea;box-shadow:inset 0 0 0 2px #8f8b82;font:600 20px/1 "Saira Condensed",sans-serif}#sw.alert button{box-shadow:inset 0 0 0 2px #f0b92e}#sw.lock button{opacity:.4;box-shadow:inset 0 0 0 2px #ff5a36}#sw button.good{background:#2f7a4c}#sw button.bad{background:#a3210d}
+#sw{right:calc(18px + var(--r));top:calc(178px + var(--t))}@media(min-aspect-ratio:1/1){#sw{grid-template-columns:repeat(4,auto);right:auto;top:auto;left:calc(172px + var(--l));bottom:calc(12px + var(--b))}#sw button{width:84px}}
 #edge{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 70px 4px #ff3a1c}
 #arrow{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px;display:none}#plumb{position:absolute;left:0;top:0;width:0;border-left:1.5px dashed rgba(241,239,234,.5);transform-origin:0 0;display:none}
 #fault{position:absolute;left:50%;top:calc(12px + var(--t));transform:translateX(-50%);background:#a3210d;color:#fff;padding:7px 18px 8px;border-radius:5px;text-align:center;font-size:13px;white-space:nowrap}#fault b{display:block;font:600 24px/1.05 "Saira Condensed",sans-serif}
@@ -138,7 +140,7 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
   <canvas id="gate"></canvas><canvas id="cross"></canvas>
   <div id="tools"><button class="sm" id="view">Window</button><button class="sm" id="pause" aria-label="Pause">II</button></div>
   <div id="cap"><div id="say"></div><div id="cue"></div></div>
-  <div id="air" class="hide"></div><div id="lamp" class="hide">Contact</div><div id="fault" class="hide"></div><div id="lv"><canvas id="lvc"></canvas></div><button id="abort">Abort</button><div id="spot"></div>
+  <div id="air" class="hide"></div><div id="lamp" class="hide">Contact</div><div id="fault" class="hide"></div><div id="lv"><canvas id="lvc"></canvas></div><button id="abort">Abort</button><div id="sw"><button data-k="jets">Jets</button><button data-k="tanks">Tanks</button><button data-k="radar">Radar</button><button data-k="engine">Engine</button></div><div id="spot"></div>
   <button id="take"><b>Take over</b>Fly it by hand</button>
   <div id="rod" class="hide"><div class="col"><button id="up" aria-label="Fall slower"><span><svg viewBox="0 0 26 15"><path d="M2 14 13 2l11 12" fill="none" stroke="currentColor" stroke-width="3"/></svg>slower</span></button><button id="dn" aria-label="Fall faster"><span>faster<svg viewBox="0 0 26 15"><path d="M2 1l11 12L24 1" fill="none" stroke="currentColor" stroke-width="3"/></svg></span></button></div><div id="set">Set to fall<b class="num" id="sV"></b>feet a second</div></div>
   <div id="lever" class="hide"><u></u><i></i><span>throttle</span></div>
