@@ -94,6 +94,9 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
 #sw{right:calc(18px + var(--r));top:calc(178px + var(--t))}@media(min-aspect-ratio:1/1){#sw{grid-template-columns:repeat(4,auto);right:auto;top:auto;left:calc(172px + var(--l));bottom:calc(12px + var(--b))}#sw button{width:84px}}
 #shopB{display:none}.free #shopB{display:block}.free #cross,.free #view,.free #abort{display:none!important}.free #tools{top:calc(12px + var(--t))}#marks span{position:absolute;left:0;top:0;font-size:13px;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 8px #000;border-bottom:1.5px solid #e9b04a;padding-bottom:2px}
 #marks .halt{width:132px;height:11px;border:solid #f1efea;border-width:0 3px 3px;padding:0;text-indent:140px;font-weight:700;line-height:9px}#marks .halt.bad{border-color:var(--bad)}
+/* the dream */
+#vox{position:fixed;z-index:60;left:50%;bottom:calc(20px + var(--b));transform:translateX(-50%);width:min(58vw,640px);text-align:center;pointer-events:none;opacity:0;transition:opacity .8s;text-shadow:0 1px 4px #000,0 0 14px #000,0 0 26px #000}#vox p{margin:0}#vox p:first-child{font:italic 23px/1.22 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#ffe9cf;text-wrap:balance}#vox p:last-child{font-size:14px;line-height:1.35;margin-top:6px;color:#d8d2c8;text-wrap:balance}.som #shopB{display:none}#woke p{margin:0;max-width:44ch;color:#d3d0c9}.som #marks .halt{display:none}
+@media(max-aspect-ratio:1/1){#vox{width:88vw;bottom:auto;top:53%}#vox p:first-child{font-size:22px}}@media(max-height:384px){#vox p:first-child{font-size:20px}#vox p:last-child{font-size:13px}}
 /* workshop */
 #shop{justify-content:space-between;gap:10px;background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.62) 48%,transparent 66%)}#shop header{display:flex;gap:14px;align-items:center;width:min(470px,100%)}#shN{flex:1;min-width:0;height:44px;background:none;border:0;border-bottom:1px solid #8b8880;border-radius:0;color:var(--w);font:600 30px/1 "Saira Condensed",sans-serif;padding:0;outline-offset:3px;-webkit-user-select:text;user-select:text}#shP{display:flex;gap:6px}#shP .on,#k_brain .on{background:var(--w);color:#15140f}
 #parts{display:grid;grid-template-columns:auto minmax(0,1fr) 122px;gap:2px 14px;align-items:center;width:min(470px,100%);font-size:14px}#parts span{font-size:13px;color:#cfccc5;line-height:1.2}.sl{height:42px;position:relative;touch-action:none;cursor:pointer}.sl::before{content:"";position:absolute;left:0;right:0;top:19px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold) calc(13px + (100% - 26px)*var(--v,0)),#4b4942 0)}.sl::after{content:"";position:absolute;top:8px;left:calc((100% - 26px)*var(--v,0));width:26px;height:26px;border-radius:6px;background:var(--w)}
@@ -109,8 +112,9 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
 @media(prefers-reduced-motion:reduce){#abort.hot{animation:none;background:#ff5a36}}
 @media(max-aspect-ratio:1/1){.menu{width:100%}.menu .pick{padding:12px 14px}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#res,#brief{justify-content:flex-end}#res{background:linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,.5) 52%,transparent 78%)}#fault{top:calc(122px + var(--t));left:calc(18px + var(--l));transform:none}#rM{gap:14px}#lv{height:250px}#res .pick{flex:1 1 0;padding:12px 10px;text-align:center}#res .main{flex:1 1 100%}.mis #cap{left:calc(18px + var(--l));transform:none;top:calc(122px + var(--t));width:calc(100% - 196px);text-align:left}.mis #lamp{top:calc(236px + var(--t))}}
 @media(max-aspect-ratio:1/1){.sheet,#end{background:linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,.4) 45%,transparent 72%);justify-content:flex-end}#cap{top:calc(178px + var(--t));width:86vw}#lamp{top:calc(240px + var(--t))}#stop{bottom:calc(178px + var(--b))}.pick{flex:1 1 100%;max-width:none}#rows{gap:3px 12px}}
-@media(min-aspect-ratio:1/1) and (max-height:520px){.menu{grid-template-columns:repeat(3,minmax(0,1fr));width:min(560px,100%)}.menu .main{grid-column:span 3}}
+@media(min-aspect-ratio:1/1) and (max-height:520px){.menu{grid-template-columns:repeat(4,minmax(0,1fr));width:min(690px,100%)}.menu .main{grid-column:auto}.menu .pick{padding:10px 14px 9px}}
 @media(max-height:350px){#dials .big{font-size:30px}#gate{top:calc(106px + var(--t))}.sheet{gap:9px;padding-top:12px;padding-bottom:12px}}
+@media(max-height:350px),(max-width:350px){#tag,.menu .pick span{display:none}.menu .pick{min-height:44px}}
 </style>
 </head>
 <body>
@@ -123,6 +127,7 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
   <div id="load">Loading the valley<i></i></div>
   <div id="picks" class="menu hide">
     <button class="pick main" id="play"><b></b><span></span></button>
+    <button class="pick" id="som"><b>Somnium</b><span></span></button>
     <button class="pick" id="valley"><b>The valley</b><span></span></button>
     <button class="pick" id="places"><b>Places</b><span></span></button>
     <button class="pick" id="calls"><b>Calls</b><span></span></button>
@@ -137,6 +142,8 @@ h1,.big{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-weight:600;
   <div id="parts"><label>Engine</label><div class="sl" id="k_engine" role="slider" tabindex="0" aria-label="Engine" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Tanks</label><div class="sl" id="k_tanks" role="slider" tabindex="0" aria-label="Tanks" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Steering jets</label><div class="sl" id="k_jets" role="slider" tabindex="0" aria-label="Jets" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Legs</label><div class="sl" id="k_legs" role="slider" tabindex="0" aria-label="Legs" aria-valuemin="0" aria-valuemax="100"></div><span></span><label>Computer</label><div id="k_brain"><button>Off</button><button>Some</button><button>Full</button></div><span id="brainT"></span></div>
   <div class="picks"><button class="pick main" id="shGo"><b>Fly</b></button><button class="pick" id="shX"><b>Back</b></button><p id="shR"></p></div><div id="shF" class="num"></div></section>
 <section id="brief" class="sheet hide"><h1 id="bT"></h1><p id="bO"></p><p class="tip" id="bH"></p><div class="picks"><button class="pick main" id="bGo"><b>Go</b></button><button class="pick" id="bX"><b>Back</b></button></div></section>
+<section id="woke" class="sheet hide"><h1 class="big" id="wkT"></h1><p id="wkP"></p><div class="picks"><button class="pick main" id="wkA"><b>Sleep again</b></button><button class="pick" id="wkB"><b>From the start</b></button><button class="pick" id="wkX"><b>Get up</b></button></div></section>
+<div id="vox" aria-live="polite"><p lang="la"></p><p></p></div>
 <section id="real" class="sheet hide"><h1 class="big">The real landing</h1><p style="margin:0;max-width:46ch;color:#d3d0c9">December 11, 1972. You are 1,000 metres above the valley where Apollo 17 landed, and the planned spot is full of boulders. Pick a better one and set her down.</p>
   <div class="picks">
     <button class="pick main" id="cadet"><b>Fly as cadet</b><span>Let go and the ship steadies itself. You choose where and how fast.</span></button>

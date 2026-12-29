@@ -10,6 +10,12 @@ float vn3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 e=vec2(0,1);
   return mix(mix(mix(hash3(i),hash3(i+e.yxx),f.x),mix(hash3(i+e.xyx),hash3(i+e.yyx),f.x),f.y),mix(mix(hash3(i+e.xxy),hash3(i+e.yxy),f.x),mix(hash3(i+e.xyy),hash3(i+e.yyy),f.x),f.y),f.z); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 const float ESUN=3.2;
+// Somnium only: the Earth's shadow over the valley (uEc: direction, front, back), the ring of light round Volva, and glows. Off, it adds nothing
+uniform vec4 uEc,uGl[3]; uniform vec3 uVol,uGc[3]; uniform float uEk;
+float umbra(vec3 p){ if(uEk<=0.) return 0.; float s=dot(p.xz,uEc.xy), h=max(p.y+150.,0.)*2.; return (1.-smoothstep(uEc.z-h-90.,uEc.z-h+90.,s))*smoothstep(uEc.w+h-60.,uEc.w+h+60.,s); }
+vec3 night(vec3 p, vec3 n, vec3 alb, float um){ vec3 c=alb*um*(vec3(.92,.235,.075)*max(dot(n,uVol)*.92+.08,0.)+vec3(.05,.075,.14)*(.6+.4*n.y));
+  for(int i=0;i<3;i++){ vec3 d=uGl[i].xyz-p; float r2=dot(d,d)+.01, w=uGl[i].w*uGl[i].w; c+=alb*uGc[i]*max(dot(n,d*inversesqrt(r2))*.75+.25,0.)*w/(w+r2)*um; } return c; }
+vec3 fringe(float um){ return mix(vec3(1.),vec3(1.5,.62,.22),4.*um*(1.-um)); }
 // Lunar soil is not matte paint: it throws light back toward the sun (Lommel-Seeliger scattering with an opposition surge)
 vec3 moon(vec3 n, vec3 v, vec3 alb, float vis){
   float m0=max(dot(n,uSun),0.), m=max(dot(n,v),.06), g=acos(clamp(dot(uSun,v),-1.,1.)), B=1./(1.+tan(min(g,3.)*.5)/.075);
@@ -29,7 +35,7 @@ float streaks(vec2 d, float r){ vec2 u=d/max(r,.01); float w=uTime*46.;
   float a=vn3(vec3(u*7.,(r-w)*.055)), b=vn3(vec3(u*24.+9.,(r-w*1.35)*.13)), c=vn3(vec3(u*70.,(r-w*1.2)*.05)); return a*.45+b*.3+c*.35; }
 float dustAt(vec3 p, float hgt){ if(uDustAmt<.002) return 0.; vec2 d=p.xz-uDust.xz; float r=length(d); if(r>uDustR*3.2) return 0.;
   float e=smoothstep(.3,2.4,r)*exp(-r/uDustR)*smoothstep(3.1,1.6,r/uDustR)*exp(-hgt/(.10+r*.030)); return uDustAmt*e*(.16+pow(smoothstep(.24,.78,streaks(d,r)+uDustAmt*.06),1.6))*4.2; }
-vec3 dustCol(vec3 v, float vis){ vis*=uLit; float g=acos(clamp(dot(uSun,v),-1.,1.)); return vec3(1.,.95,.87)*.105*ESUN*(.42+.6*exp(-g*1.1)+.42*exp(-(3.1416-g)*2.2))*(.10+.90*vis); }
+vec3 dustCol(vec3 v, float vis){ vis*=uLit*(1.-.93*umbra(uDust)); float g=acos(clamp(dot(uSun,v),-1.,1.)); return vec3(1.,.95,.87)*.105*ESUN*(.42+.6*exp(-g*1.1)+.42*exp(-(3.1416-g)*2.2))*(.10+.90*vis); }
 vec3 dusty(vec3 c, vec3 p, vec3 v, float hgt, float vis){ float t=dustAt(p,hgt); if(t<=0.) return c; float a=1.-exp(-t*.55/max(abs(v.y),.24)); return mix(c,dustCol(v,vis),a); }
 `;
 export const HEIGHT = /* glsl */`
@@ -63,7 +69,8 @@ void main(){ vec2 p=vP.xz, pa=p-uA.xy, pm=p-uM.xy; float ea=max(abs(pa.x),abs(pa
   float w=0.,near=rockShadow(vP+n*.03,gl_FragCoord.xy,w), far=ea<.998?smoothstep(.15,.85,texture(rA,pa/(2.*uA.z)+.5).r):1.; vis*=mix(far,near,w)*landerShadow(vP,gl_FragCoord.xy);
   float slope=length(s.xy-mic), al=.118*(1.+.16*(vn(p/310.)-.5)+.2*(vn(p/47.+7.)-.5)+.45*(d1.z*exp(-dist/45.)+d2.z)*.6); al*=1.+.5*smoothstep(.25,.62,slope)+.35*smoothstep(150.,900.,vP.y);
   float og=uOr.z>0.?smoothstep(uOr.z,uOr.z*.35,length((p-uOr.xy)*mat2(.86,.5,-.9,1.55))+(vn(p*1.9)-.5)*2.6+(vn(p*6.)-.5)*1.2):0.;
-  vec3 col=moon(n,V,al*mix(vec3(1.05,1.,.93),vec3(2.1,.98,.34),og*.85),vis);
+  float um=umbra(vP); vec3 al3=al*mix(vec3(1.05,1.,.93),vec3(2.1,.98,.34),og*.85);
+  vec3 col=moon(n,V,al3,vis*(1.-um)); if(uEk>0.) col=col*fringe(um)+night(vP,n,al3,um);
   col=dusty(col,vP,V,0.,landerShadow(vP,gl_FragCoord.xy));
   if(uRing>0.){ float r=length(p-uRingP), px=max(fwidth(r),.02), L=smoothstep(px*1.6+.10,.10,abs(r-uRingR)); vec2 q=abs(p-uRingP); float cr=smoothstep(px*1.3+.05,.05,min(q.x,q.y))*step(r,uRingR*.32); float pul=.5+.5*sin(uTime*3.); float o=smoothstep(px*1.2+.03,.03,abs(r-uRingR*(1.25+.25*fract(uTime*.6))))*(1.-fract(uTime*.6))*.5; col=mix(col,uRingC*1.5,uRing*clamp(L*.85+cr*.7+o,0.,1.)); }
   if(uAim.z>0.){ vec2 q=abs(p-uAim.xy); float w=uAim.w, px=max(fwidth(p.x)+fwidth(p.y),.02), k=max(q.x,q.y); float cr=smoothstep(px*1.2+.04*w,.04*w,min(q.x,q.y))*step(k,w)*step(w*.28,k); col=mix(col,uAimC*1.8,uAim.z*cr); }
@@ -73,4 +80,5 @@ export const ROCK_F = COMMON + /* glsl */`in vec3 vP,vN,vO; in float vH; out vec
 void main(){ vec3 V=normalize(uCam-vP),n=normalize(vN); float e=.09; vec3 q=vO*5.; float a=vn3(q),b=vn3(q*3.1); vec3 g=vec3(vn3(q+vec3(e,0,0)*3.)-a,vn3(q+vec3(0,e,0)*3.)-a,vn3(q+vec3(0,0,e)*3.)-a)+.4*vec3(vn3(q*3.1+vec3(.3,0,0))-b,vn3(q*3.1+vec3(0,.3,0))-b,vn3(q*3.1+vec3(0,0,.3))-b); n=normalize(n-g*1.1);
   vec2 pa=vP.xz-uA.xy; float w,l=max(abs(pa.x),abs(pa.y))<uA.z*.998?smoothstep(.12,.88,texture(nA,pa/(2.*uA.z)+.5).b):1.; float ls=landerShadow(vP,gl_FragCoord.xy), vis=l*ls*rockShadow(vP+n*.05,gl_FragCoord.xy,w);
   float dst=smoothstep(.25,.85,n.y)*.7; vec3 al=mix(vec3(.175,.172,.166)*(.72+.5*a+.2*b),vec3(.122,.117,.109),dst); al*=.55+.45*smoothstep(0.,.22,vH);
-  outC=vec4(dusty(moon(n,V,al,vis),vP,V,vH,ls),1.); }`;
+  float um=umbra(vP); vec3 col=moon(n,V,al,vis*(1.-um)); if(uEk>0.) col=col*fringe(um)+night(vP,n,al,um);
+  outC=vec4(dusty(col,vP,V,vH,ls),1.); }`;
