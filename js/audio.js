@@ -22,6 +22,7 @@ export const split = () => { burst(90, .7, 4, .7, 'lowpass'); burst(2100, 1.2, 1
 export const fault = () => { for (let i = 0; i < 3; i++) { tone(620, .13, .07, 'square', i * .3); tone(465, .13, .07, 'square', i * .3 + .14); } };
 export const win = n => { const s = [392, 494, 587, 784, 988]; for (let i = 0; i <= Math.min(n + 1, 4); i++) { tone(s[i], .34, .085, 'triangle', i * .11); tone(s[i] * 2, .22, .02, 'sine', i * .11); } };
 export const lose = () => { tone(196, .5, .09, 'triangle', 0, 147); tone(147, .8, .09, 'triangle', .32, 98); };
+export const puff = () => { burst(260, .8, .9, .35); burst(900, 1.4, .35, .25, 'bandpass', .05); };
 export const whoosh = k => { burst(420, .9, 2.4 * k, .3); burst(1500, 1.1, .9 * k, .22, 'bandpass', .03); tone(150, .24, .2 * k, 'sine', 0, 60); };
 export const gate = n => { const f = 392 * 2 ** (Math.min(n, 13) / 12); tone(f, .16, .07, 'triangle'); tone(f * 1.5, .2, .05, 'triangle', .07); };
 export const notch = up => { burst(1800, 3, .5, .025); tone(up ? 260 : 170, .03, .14, 'square'); };

@@ -57,7 +57,16 @@ export const CALLS = [
     order: 'Two tonnes of food and water hang eleven metres below you. Set them down on the pad beside the base, then let go.', tip: 'Nothing stops a swing up here. Move gently, stop early, and wait for the load to hang still.', marks: ['On the pad', 'Within 1.5 m', 'Set down softly'] },
   { id: 'storm', name: 'Run for it', ship: 'runner', place: 'camelot', run: true, time: 62, speed: 20, hold: 4, from: 90, start: [-430, -60], ...course(),
     order: 'A meteorite shower is coming down and the shelter door is closing. Go flat out across Camelot crater: over the rim, down through the dark, and up the far side.', tip: 'Right thumb steers; push up for speed. Left thumb sets your height. Low flying, light gates and near misses build your streak.', marks: ['Through the door', 'Every gate', '5 close calls'] },
+  { id: 'catch', name: 'The catch', ship: 'catcher', place: 'valley', dive: true, at: [190, 100], spot: [190, 100], ring: 7, from: 88, fuel: 150,
+    order: 'A flyer is falling, its engine dying, with the pilot still aboard. Dive after it in the lifter, hook it on your cable, and stop before you both hit the ground.', tip: 'The computer matches the fall. Right thumb slides you over the flyer, left thumb lowers the hook. Come in slowly or it bounces off.', marks: ['Pilot safe', 'Three in a row', 'Hooked under 1.5 m/s'] },
 ];
+export function catchStart(m, o = {}) {            // you above and to one side, the flyer already falling
+  const S = SHIPS.catcher, a = m.from * RAD, r = o.rnd || Math.random, b = r() * 6.283, y = height(...m.at) + SHIPS.flyer.cg + m.high, p = [m.at[0], y, m.at[1]], v = [0, -m.fall, 0];
+  return { ship: 'catcher', p: [p[0] + Math.cos(b) * m.side, y + m.above, p[2] + Math.sin(b) * m.side], v: v.slice(), q: turn([0, 1, 0], Math.atan2(-Math.cos(b), -Math.sin(b))), fuel: fuelFor(m.fuel, S.dry, S), mode: 'P66', easy: o.easy !== false, target: m.at.slice(), prey: { p, v, g: m.g, kick: m.kick, reach: m.reach, rnd: r } };
+}
+function falling(L, m, dt) {
+  const out = []; m.t += dt; if (L.prey.lost && !m.failed) { m.failed = 'late'; out.push(['late']); } if (L.load && !m.failed) { const l = L.load; m.at = [l.p[0], l.p[2]]; if (l.on) m.failed = 'low'; else if (!m.over && L.v[1] > -1.5 && l.v[1] > -2.5) { m.over = 1; m.spare = L.low(); out.push(['stopped', m.spare]); } } return out;
+}
 function course() {                                // light gates [x, z, half width], and boulders strewn between them, never in a gate or in the dark
   const gates = [[-540, -64, 7], [-640, -80, 7], [-745, -112, 7], [-850, -138, 8], [-960, -146, 8], [-1070, -134, 7], [-1175, -110, 7], [-1280, -112, 7], [-1385, -138, 7], [-1490, -152, 7], [-1595, -140, 7], [-1700, -118, 20]], r = rng(41), rocks = [], clear = [];
   const P = [[-430, -60], ...gates]; for (let i = 1; i < P.length; i++) { const [x0, z0] = P[i - 1], [x1, z1] = P[i], l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l, nz = (x1 - x0) / l; for (let d = 0; d < l; d += 10) clear.push([x0 + (x1 - x0) * d / l, z0 + (z1 - z0) * d / l, x0 + (x1 - x0) * d / l < -830 && x1 > -1130 ? 11 : 4]);
@@ -83,10 +92,12 @@ function running(L, m, dt, rnd) {
   return out;
 }
 const lerp = (a, b, k) => a + (b - a) * k;
-export const fresh = m => m.run ? { ...m, past: 0, at: m.gates[0].slice(0, 2), ring: m.gates[0][2], leg: 0, left: m.time, t: 0, chain: 1, bestChain: 1, pts: 0, ptLow: 0, ptGate: 0, ptNear: 0, hits: 0, close: 0, low: 0, high: 0, top: 0, best: 9, cool: 0, knocks: 0, next: 4, pits: [], seen: new Map(), took: new Set(), _r: [], failed: '', over: 0 } : m.stops ? { ...m, ...m.stops[0], leg: 0, left: m.air, hold: 0, misses: [], told: 0, aboard: false, failed: '', blast: false, final: false, spare: 0 } : { ...m, over: 0 };        // one flight's own copy
+// each pilot you save leads to another, lower down and in more trouble
+export const harder = (m, n) => ({ ...m, tier: n, high: Math.max(640 - 75 * n, 300), fall: 9 + 1.5 * n, g: .8 + .05 * Math.min(n, 6), kick: 2.6 + .45 * n, reach: Math.max(2.6 - .3 * n, 1.4), side: 60 - 5 * Math.min(n, 5), above: 75 - 7 * Math.min(n, 5) });
+export const fresh = m => m.dive ? { ...harder(m, m.tier || 0), at: m.spot.slice(), t: 0, failed: '', over: 0, spare: 0 } : m.run ? { ...m, past: 0, at: m.gates[0].slice(0, 2), ring: m.gates[0][2], leg: 0, left: m.time, t: 0, chain: 1, bestChain: 1, pts: 0, ptLow: 0, ptGate: 0, ptNear: 0, hits: 0, close: 0, low: 0, high: 0, top: 0, best: 9, cool: 0, knocks: 0, next: 4, pits: [], seen: new Map(), took: new Set(), _r: [], failed: '', over: 0 } : m.stops ? { ...m, ...m.stops[0], leg: 0, left: m.air, hold: 0, misses: [], told: 0, aboard: false, failed: '', blast: false, final: false, spare: 0 } : { ...m, over: 0 };        // one flight's own copy
 const near = (m, x, z) => (m.props || []).some(p => p.keep && Math.hypot(p.x - x, p.z - z) < p.keep);
 export function progress(L, m, dt, rnd = Math.random) {                // moves a call along; returns what just happened
-  const out = []; if (L.wreck) return out; if (m.run) return running(L, m, dt, rnd);
+  const out = []; if (L.wreck) return out; if (m.run) return running(L, m, dt, rnd); if (m.dive) return falling(L, m, dt);
   if (m.stops) {
     if (!m.aboard && (m.left -= dt) <= 0 && !m.failed) { m.failed = 'air'; out.push(['air']); }
     const lastLeg = m.leg === m.stops.length - 1, off = Math.hypot(L.p[0] - m.at[0], L.p[2] - m.at[1]), set = !L.on && L.rest > .35 && L.tilt < 30;
@@ -98,6 +109,7 @@ export function progress(L, m, dt, rnd = Math.random) {                // moves 
   return out;
 }
 export function gradeCall(L, m) {
+  if (m.dive) { const l = L.load, y = L.prey, c = (x, a, b) => clamp((b - x) / (b - a), 0, 1), r = { kind: L.wreck ? 'lost' : 'good', miss: 0, vy: 0, vh: 0, tilt: 0, stroke: 0, nerve: 0, names: m.marks, fuelLeft: L.hoverSec, safe: !L.wreck, inside: true }; r.ok = r.pass = !!(r.safe && m.over && l); r.bull = r.pass && (m.tier || 0) >= 2; r.late = r.pass && y.vr <= 1.5; r.rows = [['Height to spare', 600 * clamp(m.spare / 350, 0, 1), 600], ['Clean hook', 400 * c(y.vr, .8, 4), 400], ...(m.tier ? [['Pilots before', 1000 * m.tier, 0]] : [])].map(([n, v, x]) => [n, r.pass ? Math.round(v) : 0, x]); r.score = Math.round(r.rows.reduce((a, x) => a + x[1], 0) * (L.byHand ? 1.25 : 1)); return r; }
   if (m.run) { const r = { kind: L.wreck ? 'lost' : 'good', miss: 0, vy: 0, vh: 0, tilt: 0, stroke: 0, nerve: 0, names: m.marks, fuelLeft: L.hoverSec, safe: !L.wreck && !!m.over, inside: !!m.over }; r.ok = r.pass = r.safe; r.bull = r.pass && m.hits === m.gates.length; r.late = r.pass && m.close >= 5; const door = Math.round(20 * Math.max(m.left, 0)); r.rows = [['Low flying', m.ptLow], ['Gates', m.ptGate], ['Close calls', m.ptNear], ['Time to spare', door]].map(([n, v]) => [n, r.pass ? Math.round(v) : 0]); r.score = r.rows.reduce((a, x) => a + x[1], 0); return r; }
   const r = judge(L, m.at), c = (x, a, b) => clamp((b - x) / (b - a), 0, 1), bad = ['lost', 'tipped', 'damaged'].includes(r.kind); r.fuelLeft = L.hoverSec; r.nerve = 0; r.names = m.marks;
   if (m.stops) { const all = [...m.misses, r.miss], worst = Math.max(...all); r.safe = r.kind !== 'lost' && r.kind !== 'tipped' && !m.failed; r.ok = r.safe && !bad; r.inside = m.final; r.blast = !!m.blast || near(m, L.p[0], L.p[2]); r.pass = r.ok && !!m.final && !r.blast; r.bull = r.pass && worst <= 2; r.late = r.pass && m.spare >= 30; r.air = m.spare;

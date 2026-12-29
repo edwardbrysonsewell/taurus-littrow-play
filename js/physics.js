@@ -45,7 +45,7 @@ LIFTER.y0 = -LIFTER.cg; LIFTER.hull = []; for (let i = 0; i < 8; i++) { const a 
 // The same flyer let off the leash: all four engines at their full rating [R], and strong turning and downward jets that are ours, so she can hug the ground. [est]
 // dash: cruise, slowest and fastest m/s; hardest sideways, forward and downward push m/s2; seconds of ground she reads ahead
 export const RUNNER = { ...FLYER, full: 1957, tmax: 1957, tmin: 120, lag: .06, jet: 170, spin: 150, snap: 6, crash: 2.6, dash: { v: 23, lo: 12, hi: 33, side: 4.4, go: 2.6, press: 3.2, see: 2.2 } };
-export const SHIPS = { lm: LM, flyer: FLYER, lifter: LIFTER, runner: RUNNER };
+export const SHIPS = { lm: LM, flyer: FLYER, lifter: LIFTER, runner: RUNNER, catcher: { ...LIFTER, side: 3.6, down: 2.4 } };      // side, down: jets of ours that let the lifter chase a falling ship, m/s2
 
 export class Lander {
   constructor(o = {}) {
@@ -65,7 +65,7 @@ export class Lander {
   alt() { return this.p[1] - (this.asc ? ASC.cg - ASC.base : this.S.cg) - height(this.p[0], this.p[2]); }        // soles above ground, as the crew read it
   hookPos() { const o = qrot(this.q, [0, this.S.hook - this.S.cg, 0]); return [o[0] + this.p[0], o[1] + this.p[1], o[2] + this.p[2]]; }
   // clear height under whatever hangs lowest
-  low() { const l = this.load; return l && l.hung ? Math.min(this.alt(), l.p[1] - l.h - height(l.p[0], l.p[2])) : this.alt(); }
+  low() { if (this.dive) return this.preyAlt; const l = this.load; return l && l.hung ? Math.min(this.alt(), l.p[1] - l.h - height(l.p[0], l.p[2])) : this.alt(); }
   get swing() { const l = this.load; if (!l || !l.hung) return 0; const h = this.hookPos(); return Math.atan2(Math.hypot(l.p[0] - h[0], l.p[2] - h[2]), Math.max(h[1] - l.p[1], .1)) / RAD; }
   drop() { const l = this.load; if (!l || !l.hung) return false; l.hung = false; l.pull = 0; this.emit('drop'); return true; }
   restart() { if (!this.S.hop || this.on || this.wreck || this.fuel <= 1 || this.tilt > 40) return false; this.on = this.rising = true; this.down = this.contact = false; this.rest = this.settled = 0; this.hold = null; this.emit('restart'); return true; }
@@ -98,6 +98,25 @@ export class Lander {
     for (let i = 0; i < 160 && Math.hypot(vx, vz) + Math.hypot(ux, uz) * 4 > .12; i++) { const dt = .1; let wx = (-vx - ux * g * .95) * kg / g, wz = (-vz - uz * g * .95) * kg / g; const l = Math.hypot(wx, wz); if (l > lim) { wx *= lim / l; wz *= lim / l; } const ex = wx - ux, ez = wz - uz, e = Math.hypot(ex, ez) || 1, k = Math.min(Math.sqrt(2.75 * e * ac), e * 2.2, this.S.spin * RAD) / e; rx += clamp(ex * k - rx, -ac, ac); rz += clamp(ez * k - rz, -ac, ac); ux += rx * dt; uz += rz * dt; vx += ux * g * dt; vz += uz * g * dt; x += vx * dt; z += vz * dt; } return [x, z];
   }
   abortDist() { let v = this.v[1], T = 0, d = 0, ang = Math.acos(clamp(this.up[1], -1, 1)), t = 0; while (v < 0 && t < 40) { const dt = .05; T += (ASC.T - T) * dt / .245; v += (T * Math.cos(ang) / ASC.m - G) * dt; d -= v * dt; ang = Math.max(ang - .2 * dt, 0); t += dt; } return d - ASC.base; }
+  // The dive: the computer matches her fall, so the lever and the stick only move you relative to her. The hook swings below on its cable.
+  chase(o) { this.prey = { p: o.p, v: o.v, q: [0, 0, 0, 1], up: [0, 1, 0], a: [0, 0], t: 0, next: 1.6, g: o.g, rnd: o.rnd || Math.random, kick: o.kick, reach: o.reach || 1.7 }; this.dive = true; this.lift = 0; this.sw = [0, 0, 0, 0]; this.lean = [0, 0]; this.q0 = this.q.slice(); this.clang = 0; }
+  get preyAlt() { const y = this.prey; return y.p[1] - FLYER.cg - height(y.p[0], y.p[2]); }
+  hookAt() { const h = this.hookPos(), [x, z] = this.sw, c = this.S.cable; return [h[0] + x, h[1] - Math.sqrt(Math.max(c * c - x * x - z * z, 9)), h[2] + z]; }
+  eyeOf() { const y = this.prey; return [y.p[0] + y.up[0] * 1.5, y.p[1] + y.up[1] * 1.5, y.p[2] + y.up[2] * 1.5]; }      // the lifting eye on top of her
+  room() { const v = -this.prey.v[1]; return v * v / 6.4 + v * .8 + 14; }                          // height needed to stop, once hooked
+  fall(dt) {
+    const y = this.prey, S = this.S; y.t += dt; y.next -= dt; if (y.next < 0) { const a = y.rnd() * 6.283; const f = y.kick * (.8 + y.t * .04); y.a = [Math.cos(a) * f, Math.sin(a) * f]; y.burn = .7; y.next = 1.9 + y.rnd() * 1.5; this.emit('sputter'); }      // her dying engine shoves her about
+    if ((y.burn = (y.burn || 0) - dt) < 0) y.a = [0, 0]; const pa = [y.a[0] - y.v[0] * .35, -y.g, y.a[1] - y.v[2] * .35]; for (let k = 0; k < 3; k++) { y.v[k] += pa[k] * dt; y.p[k] += y.v[k] * dt; }
+    const s = Math.sin, tx = .20 * s(y.t * 1.1) + y.a[1] * .05, tz = .17 * s(y.t * .83 + 1) - y.a[0] * .05; y.tx = (y.tx || 0) + (tx - (y.tx || 0)) * dt * 3; y.tz = (y.tz || 0) + (tz - (y.tz || 0)) * dt * 3; y.q = qn([y.tx / 2, s(y.t * .25) * .5, y.tz / 2, 1]); qrot(y.q, [0, 1, 0], y.up);
+    const st = this.stick, near = this.gap ? clamp(2 + Math.hypot(this.gap[0], this.gap[2]) * .4, 2, 8) : 8, w = this.easy ? [st[0] * near, st[1] * near].map((q, i) => (y.v[i * 2] + q - this.v[i * 2]) * 2) : [st[0] * 3.2, st[1] * 3.2], l = Math.hypot(...w), c = l > S.side ? S.side / l : 1, a = [w[0] * c, clamp((y.v[1] + this.lift - this.v[1]) * 2.4 - y.g, -G - S.down, 3.4), w[1] * c];
+    for (let k = 0; k < 3; k++) { this.v[k] += a[k] * dt; this.p[k] += this.v[k] * dt; } const m = this.mass; this.T += (clamp(m * (a[1] + G), S.tmin, S.full) - this.T) * Math.min(1, dt * 8); this.fuel = Math.max(0, this.fuel - this.T / (S.isp * G0) * dt);
+    for (const i of [0, 1]) this.lean[i] += (clamp(a[i * 2] * .075, -.3, .3) - this.lean[i]) * Math.min(1, dt * 4); this.q = qn(qmul([this.lean[1] / 2, 0, -this.lean[0] / 2, 1], this.q0)); this.w = [0, 0, 0];
+    const o = this.sw, W = 1.7, D = this.easy ? .5 : .22; for (const i of [0, 1]) { o[i + 2] += (-W * W * o[i] - 2 * D * W * o[i + 2] - (a[i * 2] - pa[i * 2]) * .6) * dt; o[i] += o[i + 2] * dt; }
+    const h = this.hookAt(), e = this.eyeOf(), d = [h[0] - e[0], h[1] - e[1], h[2] - e[2]], vr = Math.hypot(this.v[0] + o[2] - y.v[0], this.v[1] - y.v[1], this.v[2] + o[3] - y.v[2]); this.gap = d; this.clang -= dt;
+    if (Math.hypot(d[0], d[2]) < y.reach && Math.abs(d[1]) < 1.3) { if (vr < 4) { this.dive = false; y.held = true; y.alt = this.preyAlt; y.fall = -y.v[1]; y.vr = vr; this.load = { m: 360, h: 1.5 + FLYER.cg, p: h, v: y.v.slice(), up: y.up.slice(), hung: true, pull: 0, on: false, hit: 0, still: 0, man: true }; this.hold = null; this.byHand = !this.easy; this.easy = true; this.emit('caught', vr); return; } if (this.clang <= 0) { this.clang = .8; o[2] += d[0] * 3; o[3] += d[2] * 3; this.emit('clang', vr); } }
+    if (Math.hypot(this.p[0] - y.p[0], this.p[2] - y.p[2]) < 3.4 && Math.abs(this.p[1] - S.cg - y.p[1]) < 3 && !y.hit) { y.hit = 1; this.wreck = true; this.on = false; this.smash = 8; this.dive = false; this.emit('wreck', 8); }
+    if (this.preyAlt <= 0) { y.lost = true; y.v = [0, 0, 0]; this.dive = false; this.emit('preylost', y.p.slice()); }
+  }
   // Flat out: the computer reads the ground ahead and holds the height you set; you steer and choose the speed. stick = [right, forward]
   look() {
     const D = this.S.dash, sp = Math.hypot(this.v[0], this.v[2]); if (sp > 1) this.dir = [this.v[0] / sp, this.v[2] / sp]; let up = -99; const y = this.p[1] - this.S.cg - this.hold0;
@@ -144,7 +163,7 @@ export class Lander {
   inertia() { if (this.asc) return ASC.I; const k = this.mass / this.S.m0; return [this.S.I0[0] * k, this.S.I0[1] * k, this.S.I0[2] * k]; }
 
   step(dt) {                                       // one display frame, cut into small steps when near the ground
-    if (this.S.dash) this.look();
+    if (this.S.dash) this.look(); if (this.dive) { const n = Math.max(1, Math.round(dt * 120)); for (let i = 0; i < n && this.dive; i++) this.fall(dt / n); this.t += dt; return; }
     if (this.junk && !this.junk.hit) { const j = this.junk; j.v[1] -= G * dt; for (let k = 0; k < 3; k++) j.p[k] += j.v[k] * dt; const d = qmul(j.q, j.w.map(x => x * dt / 2).concat(0)); for (let k = 0; k < 4; k++) j.q[k] += d[k]; qn(j.q); if (j.p[1] - this.S.cg + .6 < height(j.p[0], j.p[2])) { j.hit = true; this.emit('junk', j.p.slice()); } }
     const near = this.alt() < 12 || this.down, h = near ? this.S.dash ? 1 / 480 : 1 / 960 : 1 / 240, n = Math.max(1, Math.round(dt / h)); for (let i = 0; i < n; i++) this.sub(dt / n); this.t += dt;
     const v = Math.hypot(...this.v), w = Math.hypot(...this.w); this.rest = this.down && v < .06 && w < .012 ? this.rest + dt : 0;
@@ -210,7 +229,7 @@ export class Lander {
       const f = clamp(500000 * K * pen * (vn > 0 ? .12 : 1) - 22000 * K * vn, 0, 220000 * K), t = [v[0] - vn * n[0], v[1] - vn * n[1], v[2] - vn * n[2]], tl = Math.hypot(...t), fr = tl > 1e-4 ? Math.min(.5 * f, tl * 9000 * K) / tl : 0; push(P, [n[0] * f - t[0] * fr, n[1] * f - t[1] * fr, n[2] * f - t[2] * fr]); }
     if (any && !this.rising) this.down = true;
   }
-  save() { return { p: this.p.slice(), q: this.q.slice(), v: this.v.slice(), T: this.T, j: this.jets.slice(), s: this.legs.map(l => l.s), on: this.legs.map(l => l.on), t: this.t, wreck: this.wreck, smash: this.smash || 0, contact: this.contact, bell: this.bell, asc: this.asc, ship: this.S.id, seat: this.extra > 60, load: this.load && { p: this.load.p.slice(), up: this.load.up.slice(), hung: this.load.hung, hook: this.hookPos() }, junk: this.junk && { p: this.junk.p.slice(), q: this.junk.q.slice(), hit: this.junk.hit } }; }
+  save() { return { p: this.p.slice(), q: this.q.slice(), v: this.v.slice(), T: this.T, j: this.jets.slice(), s: this.legs.map(l => l.s), on: this.legs.map(l => l.on), t: this.t, wreck: this.wreck, smash: this.smash || 0, contact: this.contact, bell: this.bell, asc: this.asc, ship: this.S.id, seat: this.extra > 60, prey: this.prey && (this.load ? { p: [0, 1, 2].map(k => this.load.p[k] - this.load.up[k] * 1.5), up: this.load.up.slice(), q: this.prey.q.slice() } : { p: this.prey.p.slice(), q: this.prey.q.slice(), lost: this.prey.lost, burn: this.prey.burn > 0 }), hook: this.dive && [this.hookPos(), this.hookAt()], load: this.load && { man: this.load.man, p: this.load.p.slice(), up: this.load.up.slice(), hung: this.load.hung, hook: this.hookPos() }, junk: this.junk && { p: this.junk.p.slice(), q: this.junk.q.slice(), hit: this.junk.hit } }; }
 }
 
 export function judge(L, at = [0, 0]) {                         // what kind of landing was it?
